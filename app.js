@@ -448,47 +448,32 @@ function limb(parent, a, b, r1, r2, m) {
   mesh(new THREE.SphereGeometry(r1, 24, 16), m, parent, a);
   mesh(new THREE.SphereGeometry(r2, 24, 16), m, parent, b);
 }
-// Stilize karakter (Blender tarzı): büyük kafa, iri gözler, topuzlu saç, kareli pijama, peluş terlik
-const skin = new THREE.MeshPhysicalMaterial({ color: '#F3C6A5', roughness: .55, sheen: .5, sheenColor: new THREE.Color('#FFB59C'), sheenRoughness: .8 });
-const hairM = new THREE.MeshPhysicalMaterial({ color: '#4B2B1B', roughness: .42, sheen: 1, sheenColor: new THREE.Color('#B07A50'), sheenRoughness: .35, clearcoat: .25, clearcoatRoughness: .45 });
-// Kareli pijama kumaşı: krem zemin, teal geniş bant, lacivert ve ince kırmızı çizgiler
-const PLAID = (() => {
-  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
-  x.fillStyle = '#F0E6D2'; x.fillRect(0, 0, 256, 256);
-  const st = (p, w, col, a) => { x.globalAlpha = a; x.fillStyle = col; x.fillRect(p, 0, w, 256); x.fillRect(0, p, 256, w); };
-  st(0, 112, '#2E8C8F', .6); st(168, 44, '#1F4A63', .45); st(50, 10, '#1F4A63', .5);
-  st(140, 4, '#D0533F', .7); st(228, 3, '#FFFFFF', .8);
-  x.globalAlpha = 1;
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
-  return t;
-})();
-const pj = (rx, ry) => { const t = PLAID.clone(); t.repeat.set(rx, ry); t.needsUpdate = true;
-  return new THREE.MeshPhysicalMaterial({ map: t, roughness: .92, sheen: .9, sheenColor: new THREE.Color('#FFFFFF'), sheenRoughness: .75 }); };
-const pjBody = pj(7, 3.2), pjArm = pj(3, 2.4), pjLeg = pj(4, 3.2), pjBall = pj(3, 1.6);
-const trimM = new THREE.MeshPhysicalMaterial({ color: '#F6F0E2', roughness: .7, sheen: .6, sheenColor: new THREE.Color('#FFFFFF') });
-const slipperM = new THREE.MeshPhysicalMaterial({ color: '#F4D6CF', roughness: 1, sheen: 1, sheenColor: new THREE.Color('#FFFFFF'), sheenRoughness: .9 });
-const tieM = mat('#E8735F', .5);
+// Stilize karakter: Ayşe. Koyu küt saç ve mavi saç bandı, esmer ten, yeşil tişört (beyaz yaka), gri kemer, mavi şort, açık renk spor ayakkabı
+const skin = new THREE.MeshPhysicalMaterial({ color: '#E38A4C', roughness: .55, sheen: .5, sheenColor: new THREE.Color('#F7B07A'), sheenRoughness: .8 });
+const hairM = new THREE.MeshPhysicalMaterial({ color: '#2F2C31', roughness: .45, sheen: 1, sheenColor: new THREE.Color('#77727E'), sheenRoughness: .4, clearcoat: .2, clearcoatRoughness: .5 });
+const cloth = (c, r = .88) => new THREE.MeshPhysicalMaterial({ color: c, roughness: r, sheen: .7, sheenColor: new THREE.Color('#FFFFFF'), sheenRoughness: .8 });
+const shirtM = cloth('#2BB673'), shortsM = cloth('#6F7CE3'), collarM = cloth('#EEF3EF', .7), beltM = cloth('#4A4D55', .6);
+const shoeM = cloth('#CDD9E6', .7), soleM = cloth('#F6F8FA', .6), bandM = cloth('#5EA9DF', .55);
 
 const girl = new THREE.Group(); girl.position.y = .525; gc.add(girl);
-// kalça ve bacaklar (oturur): pijama altı, bilekte biye, ponponlu terlik
-const pelvis = mesh(new THREE.SphereGeometry(.14, 32, 20), pjLeg, girl, [0, .075, 0]); pelvis.scale.set(1, .55, .85);
+// kalça ve bacaklar (oturur): şort, çıplak diz ve baldır, spor ayakkabı
+const pelvis = mesh(new THREE.SphereGeometry(.14, 32, 20), shortsM, girl, [0, .075, 0]); pelvis.scale.set(1, .55, .85);
 [-1, 1].forEach(s => {
-  limb(girl, [s * .075, .075, -.02], [s * .085, .085, -.36], .068, .053, pjLeg);
-  limb(girl, [s * .085, .085, -.36], [s * .088, -.36, -.39], .05, .042, pjLeg);
-  mesh(new THREE.TorusGeometry(.042, .009, 10, 28), trimM, girl, [s * .088, -.36, -.39], [Math.PI / 2, 0, 0]);
-  mesh(new THREE.CylinderGeometry(.027, .03, .06, 16), skin, girl, [s * .088, -.395, -.39]);
-  const sl = mesh(new THREE.SphereGeometry(.06, 28, 18), slipperM, girl, [s * .088, -.425, -.44]); sl.scale.set(.8, .55, 1.55);
-  mesh(new THREE.SphereGeometry(.024, 16, 12), slipperM, girl, [s * .088, -.39, -.51]);   // ponpon
+  limb(girl, [s * .075, .075, -.02], [s * .081, .08, -.2], .07, .062, shortsM);                    // şort paçası
+  mesh(new THREE.TorusGeometry(.061, .007, 8, 28), shortsM, girl, [s * .081, .08, -.2]);
+  limb(girl, [s * .081, .08, -.2], [s * .085, .085, -.36], .052, .047, skin);                      // diz üstü
+  limb(girl, [s * .085, .085, -.36], [s * .088, -.38, -.39], .046, .036, skin);                    // baldır
+  const sh = mesh(new THREE.SphereGeometry(.06, 28, 18), shoeM, girl, [s * .088, -.415, -.43]); sh.scale.set(.82, .62, 1.45);
+  const so = mesh(new THREE.CylinderGeometry(.05, .05, .016, 24), soleM, girl, [s * .088, -.448, -.435]); so.scale.set(1, 1, 1.75);
+  mesh(new THREE.TorusGeometry(.036, .008, 8, 24), soleM, girl, [s * .088, -.385, -.4], [Math.PI / 2 - .15, 0, 0]);   // ayakkabı ağzı
 });
-// gövde: pijama üstü, yakada ve önde krem biye, düğmeler
+// gövde: yeşil tişört, beyaz bisiklet yaka, belde gri kemer
 const torso = new THREE.Group(); torso.position.y = .1; torso.rotation.x = -.1; girl.add(torso);
 const prof = [[0, 0], [.125, .01], [.134, .07], [.116, .16], [.124, .24], [.142, .3], [.136, .345], [.095, .385], [.045, .405], [0, .41]]
   .map(([r, y]) => new THREE.Vector2(r, y));
-mesh(new THREE.LatheGeometry(prof, 48), pjBody, torso).scale.z = .74;
-const collar = mesh(new THREE.TorusGeometry(.055, .018, 12, 32), pjBall, torso, [0, .392, .006], [Math.PI / 2 - .15, 0, 0]); collar.scale.set(1.05, .8, .55);
-mesh(new THREE.TorusGeometry(.048, .006, 8, 32), trimM, torso, [0, .4, 0], [Math.PI / 2 - .15, 0, 0]);
-[[.33, .098], [.26, .094], [.19, .087], [.12, .088]].forEach(([y, r]) =>
-  mesh(new THREE.SphereGeometry(.009, 12, 8), trimM, torso, [0, y, -r - .004]).scale.z = .5);
+mesh(new THREE.LatheGeometry(prof, 48), shirtM, torso).scale.z = .74;
+mesh(new THREE.TorusGeometry(.05, .012, 10, 32), collarM, torso, [0, .398, .002], [Math.PI / 2 - .15, 0, 0]).scale.set(1.05, .85, .7);
+mesh(new THREE.TorusGeometry(.128, .016, 10, 48), beltM, torso, [0, .012, 0], [Math.PI / 2, 0, 0]).scale.set(1, .76, 1);
 mesh(new THREE.CylinderGeometry(.036, .04, .07, 20), skin, torso, [0, .44, 0]);   // boyun
 // kafa
 const headG = new THREE.Group(); headG.position.y = .54; headG.scale.setScalar(.92); torso.add(headG);   // gerçekçi orana yakın: kafa gövdeye göre küçük
@@ -496,7 +481,7 @@ mesh(new THREE.SphereGeometry(.1, 48, 36), skin, headG).scale.set(.96, 1, .98);
 mesh(new THREE.SphereGeometry(.082, 40, 30), skin, headG, [0, -.038, -.018]).scale.set(.92, .82, .96);   // yanak ve çene
 const eyes = [];
 const eyeWhite = new THREE.MeshPhysicalMaterial({ color: '#FFFFFF', roughness: .15, clearcoat: 1 });
-const eyeIris = new THREE.MeshPhysicalMaterial({ color: '#5A3A22', roughness: .2, clearcoat: 1 });
+const eyeIris = new THREE.MeshPhysicalMaterial({ color: '#2B1D15', roughness: .2, clearcoat: 1 });
 const eyeDark = new THREE.MeshPhysicalMaterial({ color: '#141010', roughness: .2, clearcoat: 1 });
 const eyeShine = new THREE.MeshBasicMaterial({ color: '#FFFFFF' });
 const blushM = new THREE.MeshBasicMaterial({ color: '#FF8C80', transparent: true, opacity: .35, depthWrite: false });
@@ -516,28 +501,32 @@ const blushM = new THREE.MeshBasicMaterial({ color: '#FF8C80', transparent: true
 });
 mesh(new THREE.SphereGeometry(.011, 14, 10), skin, headG, [0, -.022, -.1]).scale.set(1, .85, .9);       // burun
 mesh(new THREE.TorusGeometry(.016, .0026, 6, 20, Math.PI * .8), mat('#B4564A', .5), headG, [0, -.036, -.099], [.15, 0, Math.PI * 1.1]);   // gülümseme
-// saç: tepe ve arka kabuk (yüz açık), kâkül, yan tutamlar, topuz ve toka
-const shellR = .107;
-mesh(new THREE.SphereGeometry(shellR, 48, 24, 0, Math.PI * 2, 0, Math.PI * .31), hairM, headG, [0, .004, .004]).scale.set(.97, 1.04, 1);
-mesh(new THREE.SphereGeometry(shellR, 48, 32, -Math.PI / 2 + 1.05, Math.PI * 2 - 2.1, 0, Math.PI * .8), hairM, headG, [0, .004, .006]).scale.set(.97, 1.04, 1); // arka kabuk ense hizasına iner
-const fringe = [[.024, .078, -.078, -.42, .042], [-.034, .08, -.074, .3, .036], [.062, .046, -.066, -.9, .028]];
-fringe.forEach(([x, y, z, rz, r]) => { const f = mesh(new THREE.SphereGeometry(r, 24, 16), hairM, headG, [x, y, z], [-.25, 0, rz]); f.scale.set(1.25, .5, .55); });
-[-1, 1].forEach(s => { const lock = mesh(new THREE.SphereGeometry(.028, 20, 14), hairM, headG, [s * .088, -.05, -.04], [.1, 0, s * .12]); lock.scale.set(.42, 1.9, .8); });
-const bunDir = new THREE.Vector3(0, .78, .62).normalize();
-mesh(new THREE.SphereGeometry(.054, 32, 24), hairM, headG, bunDir.clone().multiplyScalar(.142).toArray()).scale.set(1, .92, 1);
-mesh(new THREE.SphereGeometry(.03, 20, 14), hairM, headG, bunDir.clone().multiplyScalar(.15).add(new THREE.Vector3(.03, .02, -.012)).toArray());
-const tie = mesh(new THREE.TorusGeometry(.036, .012, 12, 28), tieM, headG, bunDir.clone().multiplyScalar(.103).toArray());
-tie.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), bunDir);
+// saç: omuza inen küt kesim, alnı örten düz kâkül, tepede mavi saç bandı; kulaklar saçın arasından görünür
+[-1, 1].forEach(s => mesh(new THREE.SphereGeometry(.019, 16, 12), skin, headG, [s * .097, -.012, -.004]).scale.set(.55, 1, .8));
+const shellR = .108;
+mesh(new THREE.SphereGeometry(shellR, 48, 24, 0, Math.PI * 2, 0, Math.PI * .32), hairM, headG, [0, .004, .004]).scale.set(.98, 1.04, 1);
+const back = mesh(new THREE.SphereGeometry(shellR, 48, 32, -Math.PI / 2 + 1.12, Math.PI * 2 - 2.24, 0, Math.PI * .62), hairM, headG, [0, .004, .008]); back.scale.set(1.02, 1.04, 1.02);
+// arkadan ve yandan omza inen saç perdesi (küt uçlar); önde yüz açık kalır (açıklık −z yönünde, yarı açı HG)
+const HG = 1.32;
+mesh(new THREE.CylinderGeometry(shellR * 1.0, shellR * 1.1, .12, 48, 1, true, Math.PI + HG, Math.PI * 2 - 2 * HG), hairM, headG, [0, -.058, .01]); hairM.side = THREE.DoubleSide;
+const tipG = new THREE.Group(); tipG.position.set(0, -.118, .01); tipG.rotation.y = Math.PI / 2 - HG; headG.add(tipG);
+mesh(new THREE.TorusGeometry(shellR * 1.1, .006, 6, 48, Math.PI * 2 - 2 * HG), hairM, tipG, [0, 0, 0], [Math.PI / 2, 0, 0]);
+[-1, 1].forEach(s => { const lock = mesh(new THREE.SphereGeometry(.03, 20, 14), hairM, headG, [s * .094, -.07, -.03], [.05, 0, s * .08]); lock.scale.set(.42, 2, .72); });   // yüzün yanındaki tutamlar
+// kâkül: alnın üstünde düz kesim
+const fr = mesh(new THREE.SphereGeometry(shellR * 1.01, 40, 12, -Math.PI / 2 - .85, 1.7, Math.PI * .2, Math.PI * .17), hairM, headG, [0, .004, .004]); fr.scale.set(.98, 1.04, 1);
+// saç bandı: kulaktan kulağa tepeden geçer, kâkülün hemen arkasında
+mesh(new THREE.TorusGeometry(shellR * 1.07, .0115, 10, 48, Math.PI + .3), bandM, headG, [0, .006, .004], [-.42, 0, -.15]).scale.set(.99, 1.04, 1);
+mesh(new THREE.CapsuleGeometry(.0042, .013, 4, 8), mat('#FFFFFF', .3), headG, [0, -.0415, -.0975], [0, 0, Math.PI / 2]);   // gülerken görünen dişler
 // kollar: omuz → dirsek → bilek → el; konumları her karede ters kinematikle hesaplanır
 const L1 = .24, L2 = .235;
 const arms = [-1, 1].map(side => {
   const sh = new THREE.Group(); sh.position.set(side * .145, .315, 0); torso.add(sh);
-  mesh(new THREE.SphereGeometry(.049, 24, 16), pjBall, sh);
-  limb(sh, [0, 0, 0], [0, -L1, 0], .047, .039, pjArm);
+  mesh(new THREE.SphereGeometry(.05, 24, 16), shirtM, sh);
+  limb(sh, [0, 0, 0], [0, -.11, 0], .05, .047, shirtM);                                           // kısa kollu tişört
+  mesh(new THREE.TorusGeometry(.046, .007, 8, 24), shirtM, sh, [0, -.11, 0], [Math.PI / 2, 0, 0]);
+  limb(sh, [0, -.11, 0], [0, -L1, 0], .036, .031, skin);
   const el = new THREE.Group(); el.position.y = -L1; sh.add(el);
-  limb(el, [0, 0, 0], [0, -.18, 0], .039, .034, pjArm);
-  mesh(new THREE.TorusGeometry(.034, .008, 8, 24), trimM, el, [0, -.18, 0], [Math.PI / 2, 0, 0]);   // manşet biyesi
-  limb(el, [0, -.18, 0], [0, -.205, 0], .022, .021, skin);
+  limb(el, [0, 0, 0], [0, -.205, 0], .031, .021, skin);                                          // çıplak önkol
   // bilek: el önkoldan bağımsız dönebilir (kupayı tutarken avuç kulpa döner). Avuç içi yerel −z, parmaklar −y yönünde.
   const wr = new THREE.Group(); wr.position.y = -.205; el.add(wr);
   const palm = mesh(new THREE.CapsuleGeometry(.0185, .02, 6, 14), skin, wr, [0, -.03, -.002]); palm.scale.set(1.12, 1, .56);   // avuç
@@ -879,7 +868,7 @@ function resize() {
 addEventListener('resize', resize); resize();
 
 // ---------------------------------------------------------------- 3B başlık
-// "Sitemiz hazırlanıyor." ve "Yapım aşamasında" etiketi, sandalyenin durduğu görünmez zeminde ayakta duran
+// "Yapım aşamasında" (iki satır), sandalyenin durduğu görünmez zeminde ayakta duran
 // kalın, mat harf bloklarıdır. Her harf gerçek bir katı cisimdir (cannon-es): yer çekimi, sürtünme, birbirine çarpma,
 // devrilme, yuvarlanma. Sandalye hareketli bir cisimdir; hızıyla orantılı iter. Harfler durulduktan bir süre sonra
 // (sandalye uzaktaysa) havalanıp yerine döner. Birim: 1 = yazı boyu. Yerini ve boyunu layoutTitle() ayarlar.
@@ -1033,31 +1022,13 @@ function addLine(text, z, line) {
   return pen;
 }
 // satırlar derinlikte dizilir: arkadaki kamera açısından yukarıda görünür
-const LINE_GAP = 2.2, PILL_W = 3.4, PILL_H = .62, PILL_D = .34, PILL_Z = -LINE_GAP - 1.7;
-const line2W = addLine('hazırlanıyor.', 0, 2);
-const line1W = addLine('Sitemiz', -LINE_GAP, 1);
-{
-  const pill = new THREE.Group();
-  mesh(rbox(PILL_W, PILL_H, PILL_D, .16), mat('#2BA3AD', .6), pill, [0, PILL_H / 2, 0]);
-  const tex = canvasTex(1024, 186, (ctx, w, h) => {
-    ctx.fillStyle = '#0F2A2E'; ctx.beginPath(); ctx.arc(h * .55, h / 2, 15, 0, Math.PI * 2); ctx.fill();
-    let fs = 80; ctx.textBaseline = 'middle'; if ('letterSpacing' in ctx) ctx.letterSpacing = '4px';
-    const room = w - h * 1.3;
-    do { ctx.font = `800 ${fs}px system-ui, "Segoe UI", Roboto, Arial, sans-serif`; } while (ctx.measureText('YAPIM AŞAMASINDA').width > room && --fs > 30);
-    ctx.fillText('YAPIM AŞAMASINDA', h * .95, h / 2 + 4);
-  });
-  tex.anisotropy = 8;
-  mesh(new THREE.PlaneGeometry(PILL_W - .2, PILL_H - .04), new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: .8 }), pill, [0, PILL_H / 2, PILL_D / 2 + .004]);
-  // çarpışma şekli görünüşü gibi köşeleri yuvarlak: iki kutu + dört köşede silindir (silindir ekseni derinlik yönünde)
-  // düz kutu köşesine takılıp sekiyordu; böyle yuvarlanarak devrilir, yerde düz yatar
-  const PR = .16, hw = PILL_W / 2, hh = PILL_H / 2, hd = PILL_D / 2;
-  addPiece(pill, PILL_W / 2, PILL_Z, hw, hd, PILL_H, 0, 1.8, body => {
-    body.addShape(new CANNON.Box(new CANNON.Vec3(hw, hh - PR, hd)));
-    body.addShape(new CANNON.Box(new CANNON.Vec3(hw - PR, hh, hd)));
-    const qz = new CANNON.Quaternion().setFromEuler(Math.PI / 2, 0, 0);
-    for (const sx of [-1, 1]) for (const sy of [-1, 1]) body.addShape(new CANNON.Cylinder(PR, PR, PILL_D, 10), new CANNON.Vec3(sx * (hw - PR), sy * (hh - PR), 0), qz);
-  }, [.12, .35]);
-}
+const LINE_GAP = 2.2;
+const line2W = addLine('aşamasında', 0, 2);
+const line1W = addLine('Yapım', -LINE_GAP, 1);
+// yazı canlı: birkaç saniyede bir harfler soldan sağa sırayla küçük bir zıplama yapar (dalga). Zıplama fiziğin kendisiyle:
+// harfe yalnızca yukarı hız verilir, yer çekimiyle yerine iner; sandalye yakındaysa ya da harf yerinde değilse atlanır
+const titleWave = { t: 2, n: 0, every: 4.5, h: .32 };
+pieces.slice().sort((a, b) => a.line - b.line || a.hx0 - b.hx0).forEach((p, k) => { p.wd = k * .085; p.wn = 0; });
 // gölge yakalayıcı: zemin görünmez, yalnızca harflerin (ve sandalyenin) gölgesi düşer
 const titleFloor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ opacity: .32 }));
 titleFloor.rotation.x = -Math.PI / 2; titleFloor.receiveShadow = true; titleFloor.position.y = .001; titleG.add(titleFloor);
@@ -1065,8 +1036,8 @@ titleFloor.rotation.x = -Math.PI / 2; titleFloor.receiveShadow = true; titleFloo
 const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), titleRay = new THREE.Raycaster();
 const lineOff = [0, 0, 0];
 function titleBox() {     // başlığın titleG içindeki kapsayıcı köşeleri
-  const x0 = Math.min(0, lineOff[1], lineOff[0]) - .1, x1 = Math.max(line2W, line1W + lineOff[1], PILL_W + lineOff[0]) + .1;
-  const z0 = PILL_Z - PILL_D, z1 = TDEPTH / 2 + .05, out = [];
+  const x0 = Math.min(0, lineOff[1]) - .1, x1 = Math.max(line2W, line1W + lineOff[1]) + .1;
+  const z0 = -LINE_GAP - TDEPTH, z1 = TDEPTH / 2 + .05, out = [];
   for (const x of [x0, x1]) for (const z of [z0, z1]) for (const y of [0, 1]) out.push(new THREE.Vector3(x, y, z));
   return out;
 }
@@ -1094,7 +1065,6 @@ function layoutTitle() {
     for (let j = 0; j < 3; j++) {
       const ppx = L(1, 0, 0)[0] - L(0, 0, 0)[0], x2 = L(0, 0, 0)[0];
       lineOff[1] += (x2 - L(lineOff[1], 0, -LINE_GAP)[0]) / ppx;
-      lineOff[0] += (x2 - L(lineOff[0], 0, PILL_Z)[0]) / ppx;
     }
     for (const p of pieces) p.hx = p.hx0 + lineOff[p.line];
     let bx0 = 1e9, bx1 = -1e9, by0 = 1e9, by1 = -1e9;
@@ -1149,6 +1119,7 @@ function updateTitle(dt) {
   }
   chairPrev = { yaw };
   if (dt > 0) phys.step(1 / 240, dt, 12);
+  if ((titleWave.t += dt) > titleWave.every) { titleWave.t = 0; titleWave.n++; }
   cb.position.y = 0; cb.quaternion.setFromEuler(0, yaw, 0);
   const cr = cb.cr || 1;
   for (const p of pieces) {
@@ -1159,6 +1130,10 @@ function updateTitle(dt) {
       const still = b.sleepState === CANNON.Body.SLEEPING || (b.velocity.length() < .2 && b.angularVelocity.length() < .3);
       const chairFar = Math.hypot(cb.position.x - p.hx, cb.position.z - p.hz) > cr + p.hw + .8 && Math.hypot(cb.position.x - b.position.x, cb.position.z - b.position.z) > cr + p.hw + .3;
       if (off > .03 && still && chairFar) p.away += dt; else if (off <= .03) p.away = 0;
+      if (!reduce && titleWave.t >= p.wd && p.wn !== titleWave.n) {
+        p.wn = titleWave.n;
+        if (off <= .03 && still && chairFar) { b.wakeUp(); b.velocity.set(0, Math.sqrt(2 * -phys.gravity.y * titleWave.h), 0); b.angularVelocity.setZero(); }
+      }
       if (b.position.y < -5 || p.away > 3.5 + p.i * .05) {
         p.mode = 'ret'; p.t = 0; p.from = b.position.clone(); _q0.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w); p.fq = _q0.clone();
         b.type = CANNON.Body.KINEMATIC; b.velocity.setZero(); b.angularVelocity.setZero(); b.wakeUp();
@@ -1671,7 +1646,7 @@ function openScreen() {
   openPop('bakircaycbs.com hazırlanıyor', `<p>Topluluğumuzun sitesi yapım aşamasında.</p>
     <div class="bar" aria-hidden="true"><i></i></div>
     <p>Açıldığında haberin olsun istersen bizi takip et ya da yaz.</p>
-    <div class="btns"><a class="btn primary" href="https://www.instagram.com/bakircaycbs/" target="_blank" rel="noopener">Instagram'da takip et</a><a class="btn" href="mailto:bakircaycbs@gmail.com">E-posta gönder</a></div>`);
+    <div class="btns"><a class="btn primary" href="https://www.instagram.com/bakircaycbs/" target="_blank" rel="noopener">Instagram'da takip et</a><a class="btn primary" href="https://www.linkedin.com/in/izmir-bak%C4%B1r%C3%A7ay-cbs-toplulu%C4%9Fu-49ba323bb/" target="_blank" rel="noopener">LinkedIn'de takip et</a><a class="btn" href="mailto:bakircaycbs@gmail.com">E-posta gönder</a></div>`);
   requestAnimationFrame(() => { const i = popBody.querySelector('.bar i'); if (i) i.style.width = '100%'; });
 }
 

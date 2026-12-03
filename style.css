@@ -16,14 +16,20 @@ a{color:inherit}
 .brand img{width:104px;height:104px;border-radius:50%;background:#fff}
 .brand span{display:block;font-size:16.5px;font-weight:700;letter-spacing:.08em;color:var(--muted)}
 .brand strong{display:block;font-size:23.25px;line-height:1.2}
-.status{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:99px;border:1px solid var(--line);background:rgba(11,35,38,.5);backdrop-filter:blur(6px);font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--accent)}
-.status i{width:8px;height:8px;border-radius:50%;background:currentColor;animation:blink 1.6s ease-in-out infinite}
-@keyframes blink{50%{opacity:.25}}
+/* sosyal medya: site açılana kadar ziyaretçiyi Instagram ve LinkedIn'e yönlendirir */
+.social{display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:auto}
+.social p{margin:0;font-size:14px;font-weight:600;color:var(--muted)}
+.social div{display:flex;gap:10px}
+.soc{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 20px 0 13px;border-radius:14px;border:1px solid var(--line);background:rgba(11,35,38,.6);backdrop-filter:blur(8px);color:var(--ink);font-weight:700;font-size:16px;text-decoration:none;transition:transform .15s,border-color .15s,background .15s}
+.soc svg{flex:none;border-radius:6px}
+.soc:hover,.soc:focus-visible{transform:translateY(-2px);outline:none}
+.soc.ig:hover,.soc.ig:focus-visible{border-color:#E1306C;background:rgba(225,48,108,.16)}
+.soc.li:hover,.soc.li:focus-visible{border-color:#0A66C2;background:rgba(10,102,194,.2)}
+.soc:active{transform:translateY(0) scale(.98)}
 
 .intro{left:28px;bottom:64px;max-width:420px}
-.intro .status{margin:0 0 14px}
 /* başlık ve etiket sahnede 3B harfler olarak durur; metin ekran okuyucular ve arama motorları için burada kalır */
-.intro .status,.intro h1{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.intro h1{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .items{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px}
 /* yalnızca klavyeyle odaklanınca görünür */
 .items:not(:focus-within){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -72,9 +78,13 @@ dialog[open]{animation:popin .35s cubic-bezier(.2,1.3,.4,1)}
   .brand img{width:72px;height:72px}
   .brand strong{font-size:15px}
   .brand span{font-size:10px}
+  .top{flex-wrap:wrap;align-items:flex-start}
+  .social{align-items:flex-start;width:100%}
+  .social p{font-size:12.5px}
+  .soc{min-height:42px;padding:0 14px 0 10px;font-size:14.5px}
   .intro{left:16px;right:16px;bottom:74px;max-width:none}
   .bottom{padding:10px 16px;font-size:11.5px}
   .read{grid-template-columns:1fr 1fr}
   .read div:last-child{grid-column:1/-1;border-left:0;border-top:1px solid var(--pop-line)}
 }
-@media (prefers-reduced-motion: reduce){ .status i{animation:none} dialog[open]{animation:none} }
+@media (prefers-reduced-motion: reduce){ dialog[open]{animation:none} .soc{transition:none} }
