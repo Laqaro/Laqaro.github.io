@@ -943,7 +943,8 @@ function glyph(ch) {
   gctx.font = FONT3D; const adv = gctx.measureText(ch).width;
   const W = Math.ceil(adv + TFONT * .4), Hh = Math.ceil(TFONT * 1.35), ox = TFONT * .2, base = TFONT * 1.02;
   gcv.width = W; gcv.height = Hh; gctx.font = FONT3D; gctx.fillStyle = '#fff'; gctx.fillText(ch, ox, base);
-  const loops = traceLoops(gctx.getImageData(0, 0, W, Hh).data, W, Hh)
+  const img = gctx.getImageData(0, 0, W, Hh).data;
+  const loops = traceLoops(img, W, Hh)
     .map(l => l.map(([x, y]) => new THREE.Vector2((x - ox) / TFONT, (base - y) / TFONT)));
   // dış çizgi ve delikler: bir çizgi kaç çizginin içinde kalıyorsa (tekse delik)
   const inside = (p, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const A = poly[i], B = poly[j]; if ((A.y > p.y) !== (B.y > p.y) && p.x < (B.x - A.x) * (p.y - A.y) / (B.y - A.y) + A.x) c = !c; } return c; };
@@ -960,7 +961,28 @@ function glyph(ch) {
   geo.computeBoundingBox();
   const bb = geo.boundingBox, cx = (bb.min.x + bb.max.x) / 2;
   geo.translate(-cx, 0, -TDEPTH / 2 + bev);
-  return { geo, adv: adv / TFONT, cx, hw: (bb.max.x - bb.min.x) / 2, top: bb.max.y };
+  // çarpışma: harfin kendi biçimi. Piksel maskesi küçük hücrelere bölünür, dolu hücreler satır satır birleştirilip kutu olur
+  const C = 12, nx = Math.ceil(W / C), ny = Math.ceil(Hh / C), full = [];
+  for (let j = 0; j < ny; j++) { full.push([]); for (let i = 0; i < nx; i++) {
+    let n = 0, t = 0;
+    for (let y = j * C; y < Math.min(Hh, j * C + C); y++) for (let x = i * C; x < Math.min(W, i * C + C); x++) { t++; if (img[(y * W + x) * 4 + 3] > 127) n++; }
+    full[j].push(n / t >= .45); } }
+  let rects = [];
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    if (!full[j][i] || (i && full[j][i - 1])) continue;
+    let i1 = i; while (i1 + 1 < nx && full[j][i1 + 1]) i1++;
+    const prev = rects.find(r => r.i0 === i && r.i1 === i1 && r.j1 === j - 1);
+    if (prev) prev.j1 = j; else rects.push({ i0: i, i1, j0: j, j1: j });
+  }
+  rects = rects.map(r => { const x0 = (r.i0 * C - ox) / TFONT - cx, x1 = ((r.i1 + 1) * C - ox) / TFONT - cx, y1 = (base - r.j0 * C) / TFONT, y0 = (base - (r.j1 + 1) * C) / TFONT;
+    return { x: (x0 + x1) / 2, y: (Math.max(0, y0) + y1) / 2, hw: (x1 - x0) / 2, hh: (y1 - Math.max(0, y0)) / 2 }; }).filter(r => r.hh > .005);
+  return { geo, adv: adv / TFONT, cx, hw: (bb.max.x - bb.min.x) / 2, top: bb.max.y, rects };
+}
+// harfin cismi: biçim kutuları, ekrandaki eğiklik (shear) kadar kaydırılmış (çizim ile çarpışma aynı yerde)
+function letterShapes(p, sh = 0) {
+  const b = p.body; while (b.shapes.length) b.removeShape(b.shapes[0]);
+  for (const r of p.rects) { const y = r.y - p.top / 2; b.addShape(new CANNON.Box(new CANNON.Vec3(r.hw, r.hh, p.ht)), new CANNON.Vec3(r.x + sh * y, y, 0)); }
+  b.updateMassProperties(); b.aabbNeedsUpdate = true;
 }
 const pieces = [];
 // fizik dünyası titleG'nin kendi uzayındadır (1 = yazı boyu); yer çekimi ölçeğe göre ayarlanır (gerçek 9,81 m/s²)
@@ -969,8 +991,25 @@ phys.broadphase = new CANNON.SAPBroadphase(phys);
 phys.solver.iterations = 12;
 phys.defaultContactMaterial.friction = .45; phys.defaultContactMaterial.restitution = .12;
 phys.addBody(new CANNON.Body({ mass: 0, shape: new CANNON.Plane(), quaternion: new CANNON.Quaternion().setFromEuler(-Math.PI / 2, 0, 0) }));
-const chairBody = new CANNON.Body({ type: CANNON.Body.KINEMATIC, shape: new CANNON.Cylinder(1, 1, 1, 14) });
-chairBody.allowSleep = false; phys.addBody(chairBody);
+const chairBody = new CANNON.Body({ type: CANNON.Body.KINEMATIC });
+chairBody.allowSleep = false; chairBody.sleepSpeedLimit = 0;   // en yavaş itişte bile uyuyan harfi uyandırır (yoksa harf ayağın içine girer)
+phys.addBody(chairBody);
+// sandalyenin çarpışma parçaları çizimle birebir aynı ölçülerde (metre, sandalyenin kendi uzayında; cismin merkezi zeminde)
+function buildChairShapes(sc) {
+  const b = chairBody, u = 1 / sc;
+  while (b.shapes.length) b.removeShape(b.shapes[0]);
+  const V = (x, y, z) => new CANNON.Vec3(x * u, y * u, z * u);
+  for (let i = 0; i < 5; i++) {                         // görseldeki ayaklarla aynı açılar
+    const a = i / 5 * Math.PI * 2, sn = Math.sin(a), cs = Math.cos(a);
+    const q = new CANNON.Quaternion().setFromEuler(0, a + Math.PI / 2, 0);
+    b.addShape(new CANNON.Box(V(.12, .01, .015)), V(sn * .12, .05, cs * .12), q);    // ayak kolu: rbox(.24, .02, .03)
+    b.addShape(new CANNON.Sphere(.018 * u), V(sn * .23, .02, cs * .23));             // tekerlek: küre .018
+  }
+  b.addShape(new CANNON.Cylinder(.022 * u, .022 * u, .42 * u, 12), V(0, .27, 0));    // mil
+  b.addShape(new CANNON.Box(V(.21, .025, .2)), V(0, .5, 0));                         // oturak: rbox(.42, .05, .4)
+  b.addShape(new CANNON.Box(V(.21, .21, .025)), V(0, .8, .22), new CANNON.Quaternion().setFromEuler(-.08, 0, 0));   // sırtlık
+  b.cr = .26 * u; b.updateBoundingRadius(); b.aabbNeedsUpdate = true;
+}
 // root: cismin merkezi (fizikten gelir) · shear: ekranda dik görünme düzeltmesi · obj: harfin kendisi
 function addPiece(obj, x, z, hw, ht, top, line, mass = 1, build = null, damp = [.05, .08]) {
   const root = new THREE.Group(), shear = new THREE.Group();
@@ -988,6 +1027,7 @@ function addLine(text, z, line) {
     if (ch === ' ') { pen += .26; continue; }
     const g = glyph(ch);
     addPiece(new THREE.Mesh(g.geo, letterM), pen + g.cx, z, g.hw, TDEPTH / 2, g.top, line);
+    const p = pieces[pieces.length - 1]; p.rects = g.rects; letterShapes(p);
     pen += g.adv - .01;
   }
   return pen;
@@ -1068,13 +1108,12 @@ function layoutTitle() {
   titleG.position.set(P.x, 0, P.z); titleG.updateMatrixWorld(true);
   { const c = [line2W / 2, 0, -LINE_GAP / 2], a = L(...c), u = L(c[0], 1, c[2]), r = L(c[0] + 1, 0, c[2]);
     const k = -(u[0] - a[0]) / (r[0] - a[0]); const M = new THREE.Matrix4().set(1, k * .5, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
-    for (const p of pieces) p.shear.matrix.copy(M); }
+    for (const p of pieces) { p.shear.matrix.copy(M); if (p.rects) letterShapes(p, k * .5); } }
   // fizik: gerçek yer çekimi bu ölçekte, harfler yerlerine; sandalye cismi sandalyenin boyunda
   phys.gravity.set(0, -9.81 / sc, 0);
   for (const p of pieces) placeHome(p);
-  const cr = .27 / sc, chh = .55 / sc;
-  chairBody.shapes[0] = new CANNON.Cylinder(cr, cr, chh, 14); chairBody.shapes[0].updateBoundingSphereRadius(); chairBody.updateBoundingRadius(); chairBody.aabbNeedsUpdate = true;
-  chairBody.chh = chh;
+  // sandalye cismi parçalı: beş ayağın her biri (kol + tekerlek) ayrı, ortada mil ve oturak; cisim sandalyeyle birlikte döner
+  buildChairShapes(sc);
   // gölge zemini ve güneşin gölge alanı başlığı kapsar
   const bx = titleBox(); titleFloor.scale.set(bx[4].x - bx[0].x + 3, bx[2].z - bx[0].z + 3, 1);
   titleFloor.position.set((bx[0].x + bx[4].x) / 2, .001, (bx[0].z + bx[2].z) / 2);
@@ -1101,13 +1140,17 @@ function updateTitle(dt) {
   titleG.updateMatrixWorld();
   // sandalye: konumu her karede sandalyeden gelir, hızı da verilir ki çarptığı harfe gerçekten itme aktarsın
   gc.getWorldPosition(_cl); _cl.y = titleG.position.y; titleG.worldToLocal(_cl);
-  const cb = chairBody, cy = (cb.chh || 2) / 2;
-  if (!chairPrev || dt <= 0) { cb.position.set(_cl.x, cy, _cl.z); cb.velocity.setZero(); }
-  else cb.velocity.set((_cl.x - cb.position.x) / dt, 0, (_cl.z - cb.position.z) / dt);
-  chairPrev = true;
-  if (dt > 0) phys.step(1 / 120, dt, 6);
-  cb.position.y = cy;
-  const cr = cb.shapes[0].radiusTop || 1;
+  const cb = chairBody, yaw = gc.rotation.y - titleG.rotation.y;   // başlığın kendi uzayında
+  if (!chairPrev || dt <= 0) { cb.position.set(_cl.x, 0, _cl.z); cb.velocity.setZero(); cb.quaternion.setFromEuler(0, yaw, 0); cb.angularVelocity.setZero(); }
+  else {
+    cb.velocity.set((_cl.x - cb.position.x) / dt, 0, (_cl.z - cb.position.z) / dt);
+    let dy = yaw - chairPrev.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    cb.angularVelocity.set(0, dy / dt, 0);                       // dönerken ayaklar da harfleri iter
+  }
+  chairPrev = { yaw };
+  if (dt > 0) phys.step(1 / 240, dt, 12);
+  cb.position.y = 0; cb.quaternion.setFromEuler(0, yaw, 0);
+  const cr = cb.cr || 1;
   for (const p of pieces) {
     const b = p.body;
     if (p.mode === 'phys') {
