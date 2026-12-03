@@ -538,16 +538,24 @@ const arms = [-1, 1].map(side => {
   limb(el, [0, 0, 0], [0, -.18, 0], .039, .034, pjArm);
   mesh(new THREE.TorusGeometry(.034, .008, 8, 24), trimM, el, [0, -.18, 0], [Math.PI / 2, 0, 0]);   // manşet biyesi
   limb(el, [0, -.18, 0], [0, -.205, 0], .022, .021, skin);
-  const hand = mesh(new THREE.CapsuleGeometry(.02, .018, 6, 14), skin, el, [0, -L2 + .012, 0]); hand.scale.set(1.08, 1, .6);   // avuç
-  // dört parmak: her biri ayrı eklem; yazarken tuşlara sırayla basar
+  // bilek: el önkoldan bağımsız dönebilir (kupayı tutarken avuç kulpa döner). Avuç içi yerel −z, parmaklar −y yönünde.
+  const wr = new THREE.Group(); wr.position.y = -.205; el.add(wr);
+  const palm = mesh(new THREE.CapsuleGeometry(.0185, .02, 6, 14), skin, wr, [0, -.03, -.002]); palm.scale.set(1.12, 1, .56);   // avuç
+  // dört parmak, ikişer boğum (işaret parmağı başparmak tarafında); kıvrılma iki boğuma dağılır
   const fingers = [-.0135, -.0045, .0045, .0135].map((x, i) => {
-    const fg = new THREE.Group(); fg.position.set(x * side, -L2 - .004, -.002); el.add(fg);
-    const len = [.019, .023, .022, .017][side > 0 ? i : 3 - i];
-    mesh(new THREE.CapsuleGeometry(.0052, len, 4, 8), skin, fg, [0, -len / 2 - .003, 0]);
-    fg.rotation.x = .35; return fg;
+    const len = [.019, .022, .021, .016][i];
+    const f1 = new THREE.Group(); f1.position.set(-x * side, -.052, -.002); wr.add(f1);
+    mesh(new THREE.CapsuleGeometry(.0056, len * .55, 4, 8), skin, f1, [0, -len * .275 - .003, 0]);
+    const f2 = new THREE.Group(); f2.position.y = -len * .55 - .006; f1.add(f2);
+    mesh(new THREE.CapsuleGeometry(.005, len * .42, 4, 8), skin, f2, [0, -len * .21 - .003, 0]);
+    f1.rotation.x = .35; f2.rotation.x = .3; f1.userData.f2 = f2; return f1;
   });
-  mesh(new THREE.CapsuleGeometry(.0085, .016, 4, 8), skin, el, [side * -.025, -.214, -.008], [0, 0, side * .5]);   // başparmak
-  return { sh, el, side, fingers, q: new THREE.Quaternion(), e: 1.4 };
+  // başparmak: sağ elde +x yanında (avuç −z'ye bakarken), iki boğum
+  const th = new THREE.Group(); th.position.set(side * .02, -.016, -.008); th.rotation.set(.35, 0, side * .55); wr.add(th);
+  mesh(new THREE.CapsuleGeometry(.0075, .012, 4, 8), skin, th, [0, -.011, 0]);
+  const th2 = new THREE.Group(); th2.position.y = -.022; th.add(th2);
+  mesh(new THREE.CapsuleGeometry(.0066, .009, 4, 8), skin, th2, [0, -.008, 0]);
+  return { sh, el, wr, th, th2, side, fingers, q: new THREE.Quaternion(), e: 1.4, wg: 0 };
 });
 tag(gc, 'girl');
 // Sandalye sürüklenir: masanın önünde serbest, masanın altına giremez (zmin); bırakınca kayarak durur
@@ -664,6 +672,7 @@ function syncKin(b, g, dt) {
 }
 function deskPhysics(dt, t) {
   if (dt <= 0) return;
+  if (drag?.pending && performance.now() - drag.t0 > HOLD_MS) drag.pending = false;   // basılı tutuldu: taşıma başlar
   syncKin(items.pad.kbody, items.pad.group, dt); syncKin(items.map.kbody, items.map.group, dt);
   if (cpState === 'desk') syncKin(items.compass.kbody, cp, dt);
   else { items.compass.kbody.position.set(0, -50, 0); items.compass.kbody.velocity.setZero(); }
@@ -693,10 +702,10 @@ function deskPhysics(dt, t) {
       if (it.rt >= 1) { b.type = CANNON.Body.DYNAMIC; b.collisionResponse = true; b.velocity.setZero(); b.angularVelocity.setZero(); b.wakeUp(); it.mode = 'phys'; it.tipT = 0; }
       continue;
     }
-    const held = drag?.type === n && drag.target;
+    const held = drag?.type === n && drag.target && !drag.pending;
     const onDesk = Math.abs(b.position.x) < DESK_HX - .02 && Math.abs(b.position.z) < DESK_HZ - .02 && b.position.y > DESK_Y - .03;
     // havalanma isteniyor mu (imleç masada, eşya tutulmuyor, başka bir eşya sürüklenmiyor)
-    const want = !held && !drag?.target && onDesk && it.mode === 'phys' && H > .01;
+    const want = !held && !(drag?.target && !drag.pending) && onDesk && it.mode === 'phys' && H > .01 && !(n === 'mug' && sip.t >= 0);
     // mouse pad'in üstündeki eşya (fare) pad'le birlikte kalkar: pad'in yüksekliği onun tabanı olur, içine girmez
     const pd = items.pad, onPad = Math.abs(it.rest.p.x - pd.wx) < PAD_W / 2 && Math.abs(it.rest.p.z - pd.wz) < PAD_D / 2;
     const padY = onPad && !held ? Math.max(0, pd.y) : 0;
@@ -1023,7 +1032,7 @@ function titleBox() {     // başlığın titleG içindeki kapsayıcı köşeler
 }
 function layoutTitle() {
   const w = innerWidth, h = innerHeight, narrow = w < 720;
-  const R = narrow ? { l: 16, r: w - 16, t: h * .6, b: h - 104 } : { l: 100, r: Math.min(w * .42, 620) + 56, t: h * .48, b: h - 64 };
+  const R = narrow ? { l: 16, r: w - 16, t: h * .6, b: h - 104 } : { l: Math.max(64, w * .036), r: w * .47, t: h * .4, b: h - 50 };   // işaretli alan: sol alttan ekranın ortasına kadar
   camera.updateMatrixWorld();
   const sp = p => { const q = p.clone().project(camera); return [(q.x + 1) / 2 * w, (1 - q.y) / 2 * h]; };
   const L = (x, y, z) => sp(titleG.localToWorld(new THREE.Vector3(x, y, z)));
@@ -1168,9 +1177,11 @@ function carryPoint(out) {
   return ray.ray.intersectPlane(carryPlane, out);
 }
 
+const HOLD_MS = 220;
 canvas.addEventListener('pointermove', e => {
   pointerIn = true; setNdc(e);
   if (!drag) return;
+  if (drag.pending && down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 12) drag.pending = false;
   if (drag.type === 'carry') { carryPoint(carry.target); return; }
   const p = deskPoint(drag.type === 'girl' ? 0 : DESK_Y); if (!p) return;
   if (drag.type === 'girl') {   // tutulan nokta yavaşça sandalyenin zemindeki merkezine kayar: imleç nereye giderse sandalye oraya varır
@@ -1197,7 +1208,8 @@ canvas.addEventListener('pointerdown', e => {
     const it = items[name]; takeOut(it); const b = it.body;
     drag = { type: name, dx: 0, dz: 0, target: new THREE.Vector3(b.position.x, 0, b.position.z), fromDrawer: true };
   } else if (p && items[name]?.body && items[name].mode === 'phys' && !items[name].off) {   // katı cisim: yakalanır, taşınır, fırlatılır
-    const b = items[name].body; drag = { type: name, dx: b.position.x - p.x, dz: b.position.z - p.z, target: new THREE.Vector3(b.position.x, 0, b.position.z) };
+    // taşıma kısa bir basılı tutmadan (ya da belirgin bir sürüklemeden) sonra başlar; hemen bırakılırsa yalnızca tıklamadır
+    const b = items[name].body; drag = { type: name, dx: b.position.x - p.x, dz: b.position.z - p.z, target: new THREE.Vector3(b.position.x, 0, b.position.z), pending: true, t0: performance.now() };
   } else if (p && goals[name] && !(name === 'mug' && sip.t >= 0)) {   // kahve molasındaki kupa elden alınmaz
     const q = name === 'girl' ? deskPoint(0) || p : p;
     const it = items[name]; drag = { type: name, dx: it.wx - q.x, dz: it.wz - q.z };
@@ -1214,6 +1226,7 @@ canvas.addEventListener('pointerup', e => {
   const wasDrag = drag; drag = null; canvas.style.cursor = hoverName ? 'grab' : '';
   if (wasDrag) {
     const it = wasDrag.target && items[wasDrag.type];
+    if (wasDrag.pending) { if (moved < 8) act(wasDrag.type); return; }   // basılı tutulmadan bırakıldı: tıklama
     if (it?.body && it.mode === 'phys') {        // açık çekmecenin üstünde bırakıldı: çekmeceye konur
       const b = it.body, di = drawerUnder(b.position.x, b.position.z);
       if (di >= 0 && storeItem(it, di)) return;
@@ -1221,7 +1234,7 @@ canvas.addEventListener('pointerup', e => {
       if (it.rising) { it.rising = false; b.collisionResponse = true; startReturn(it, it.home.p, it.home.q); return; }   // çekmeceden çıkmadan bırakıldı: yerine uçar
       if (wasDrag.fromDrawer) return;
     }
-    if ((goals[wasDrag.type] || wasDrag.target) && moved < 8) act(wasDrag.type);   // sürüklenmeden bırakıldı: tıklama sayılır
+    if (goals[wasDrag.type] && !wasDrag.target && moved < 8) act(wasDrag.type);   // sürüklenmeden bırakıldı: tıklama sayılır
     if (wasDrag.type === 'carry') dropCompass(moved < 8);
     return;
   }
@@ -1449,9 +1462,9 @@ function act(name) {
   }
   else if (name === 'keyboard') { kick(name, .6); turbo = 4; say('girl', 'Hızlı mod! Kodlar uçuşuyor.'); }
   else if (name === 'girl') { if (sip.t >= 0) return; kick(name); waveT = 0; say('girl', 'Merhaba! Siteyi hazırlıyorum, takipte kal.', 3200); }
-  else if (name === 'lamp') { kick(name, .6); lampOn = !lampOn; bulb.material.color.set(lampOn ? '#FFF4D6' : '#6B6558'); }
+  else if (name === 'lamp') { lampOn = !lampOn; bulb.material.color.set(lampOn ? '#FFF4D6' : '#6B6558'); }
   else if (name === 'mug') {   // tasarımcı kupayı alır, bir yudum içer, yerine koyup işine döner
-    if (sip.t >= 0 || waveT >= 0) return;
+    if (sip.t >= 0 || waveT >= 0 || items.mug.mode !== 'phys' || items.mug.off) return;
     if (arms[1].sh.getWorldPosition(new THREE.Vector3()).distanceTo(mg.getWorldPosition(new THREE.Vector3())) > .66) { puff(); return; }   // kupa uzakta: uzanamaz
     sip.t = 0; sip.held = false; sip.close = false; sip.wait = 0; puff(); say('girl', 'Bir yudum kahve, sonra devam.', 3000);
   }
@@ -1625,7 +1638,24 @@ const sip = { t: -1, held: false, close: false, wait: 0, g0: new THREE.Vector3()
 const SIP = { reach: .75, lift: 1.5, drink: 2.5, lower: 3.3, back: 3.9 };
 const ease = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 const SIP_T = new THREE.Vector3(), _g = new THREE.Vector3(), _hm = new THREE.Vector3(), _hw = new THREE.Vector3(), _off = new THREE.Vector3();
-const OFF_MOUTH = new THREE.Vector3(-.055, -.05, -.015);   // kupa ağızdayken elin soluna düşer (el kupanın sağ yanında)
+// Kavrama: parmaklar kulpun dikey kolunun içinden geçip onu sarar. Bileğin kupanın kendi uzayındaki yeri (kulp +x yönünde,
+// önkol +z'den gelir). Bilek ekseni: x = kupanın yukarısı, y = kupanın +z'si, z = kupanın +x'i (avuç kupaya bakar).
+const GRIP = new THREE.Vector3(.086, .052, .057);
+const RIM = new THREE.Vector3(-.04, .1, 0);           // dudağa değen kenar (kulbun karşı yanı)
+const XW = new THREE.Vector3(), YW = new THREE.Vector3(), ZW = new THREE.Vector3(), _ew = new THREE.Vector3(), _ww = new THREE.Vector3();
+const _wt = new THREE.Vector3(), _mp = new THREE.Vector3(), _mq = new THREE.Quaternion(), _bm = new THREE.Matrix4(), _eq = new THREE.Quaternion(), _wq = new THREE.Quaternion();
+// sağ elin kavrama ekseni: önkolun yatay yönünden, kupa dik (tip: içerken kupanın ağza doğru eğilmesi)
+function gripBasis(arm, tip) {
+  arm.el.getWorldPosition(_ew); arm.wr.getWorldPosition(_ww);
+  YW.subVectors(_ew, _ww); YW.y = 0; if (YW.lengthSq() < 1e-6) YW.set(0, 0, 1); YW.normalize();
+  XW.set(0, 1, 0); ZW.crossVectors(XW, YW);
+  if (tip) { const c = Math.cos(tip), n = Math.sin(tip), x0 = XW.clone(); XW.multiplyScalar(c).addScaledVector(ZW, -n); ZW.multiplyScalar(c).addScaledVector(x0, n); }
+}
+// kupa uzayındaki nokta → dünya (kavrama ekseniyle; kupa x = ZW, y = XW, z = YW)
+const mugPt = (o, v, out) => out.copy(o).addScaledVector(ZW, v.x).addScaledVector(XW, v.y).addScaledVector(YW, v.z);
+// ters kinematik avucun ortasını hedefler: bilekten önkol yönünde .03 ileri
+const ikFromWrist = (arm, w, out) => { arm.el.getWorldPosition(_ew); return out.copy(w).addScaledVector(_v.subVectors(w, _ew).normalize(), .03); };
+const sipTip = p => p >= SIP.lift && p < SIP.drink ? .75 * ease((p - SIP.lift) / .35) * (1 - ease((p - SIP.drink + .35) / .35)) : 0;
 const clock = new THREE.Clock();
 let screenAcc = 0;
 const waveQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(2.6, 0, .35));
@@ -1683,16 +1713,26 @@ function loop() {
   wave += ((waveT >= 0 ? 1 : 0) - wave) * Math.min(1, dt * 6);
   let deskLean = 0;
   if (sip.t >= 0) {
-    const p = sip.t;
-    // kupanın kız tarafındaki yanı (kavranan yer); kavradıktan sonra masadaki eski yeri sabit kalır
+    const p = sip.t, arm = arms[1];
+    // kavranacak bilek noktası: kupa masadayken kulbundan; kavradıktan sonra masadaki eski yeri sabit kalır
     if (sip.held) _g.copy(desk.localToWorld(sip.g0.clone()));
-    else _g.copy(mg.getWorldPosition(_g)).add(new THREE.Vector3(0, .05, .05));
-    _hm.copy(headG.localToWorld(new THREE.Vector3(0, -.045, -.078))).add(new THREE.Vector3(.055, -.05, -.055));
-    if (p < SIP.reach) { SIP_T.lerpVectors(MOUSE_P, _g, ease(p / SIP.reach)); deskLean = ease(p / SIP.reach); }
-    else if (p < SIP.lift) { const u = ease((p - SIP.reach) / (SIP.lift - SIP.reach)); SIP_T.lerpVectors(_g, _hm, u); SIP_T.y += Math.sin(u * Math.PI) * .05; deskLean = 1 - u; }
-    else if (p < SIP.drink) SIP_T.copy(_hm).add(new THREE.Vector3(0, Math.sin((p - SIP.lift) * 6) * .004, 0));
-    else if (p < SIP.lower) { const u = ease((p - SIP.drink) / (SIP.lower - SIP.drink)); SIP_T.lerpVectors(_hm, _g, u); SIP_T.y += Math.sin(u * Math.PI) * .05; deskLean = u; }
-    else if (p < SIP.back) { const u = ease((p - SIP.lower) / (SIP.back - SIP.lower)); SIP_T.lerpVectors(_g, MOUSE_P, u); deskLean = 1 - u; }
+    else {
+      // uzanırken kupa kulbunu ele doğru çevirir (kupanın +z'si omuza bakar)
+      const mb = items.mug.body; mg.getWorldPosition(_mp); arm.sh.getWorldPosition(_v);
+      if (mb && !items.mug.off && p < SIP.reach + .3) {
+        const yaw = Math.atan2(_v.x - _mp.x, _v.z - _mp.z), qt = new CANNON.Quaternion().setFromEuler(0, yaw, 0);
+        mb.quaternion.slerp(qt, Math.min(1, dt * 5), mb.quaternion);
+      }
+      mg.getWorldQuaternion(_mq); _g.copy(GRIP).applyQuaternion(_mq).add(_mp);
+    }
+    // ağızdaki bilek noktası: kupanın kenarı dudağa değecek yer (bir önceki karenin kavrama ekseniyle)
+    gripBasis(arm, sipTip(p));
+    _hm.copy(headG.localToWorld(_v.set(0, -.05, -.088))).sub(mugPt(_mp.set(0, 0, 0), RIM.clone().sub(GRIP), _wt));
+    if (p < SIP.reach) { ikFromWrist(arm, _g, _wt); SIP_T.lerpVectors(MOUSE_P, _wt, ease(p / SIP.reach)); deskLean = ease(p / SIP.reach); }
+    else if (p < SIP.lift) { const u = ease((p - SIP.reach) / (SIP.lift - SIP.reach)); _wt.lerpVectors(_g, _hm, u); _wt.y += Math.sin(u * Math.PI) * .05; ikFromWrist(arm, _wt, SIP_T); deskLean = 1 - u; }
+    else if (p < SIP.drink) { _wt.copy(_hm); _wt.y += Math.sin((p - SIP.lift) * 6) * .003; ikFromWrist(arm, _wt, SIP_T); }
+    else if (p < SIP.lower) { const u = ease((p - SIP.drink) / (SIP.lower - SIP.drink)); _wt.lerpVectors(_hm, _g, u); _wt.y += Math.sin(u * Math.PI) * .05; ikFromWrist(arm, _wt, SIP_T); deskLean = u; }
+    else if (p < SIP.back) { const u = ease((p - SIP.lower) / (SIP.back - SIP.lower)); ikFromWrist(arm, _g, _wt); SIP_T.lerpVectors(_wt, MOUSE_P, u); deskLean = 1 - u; }
     else { sip.t = -1; SIP_T.copy(MOUSE_P); }
   }
   // kupaya uzanırken öne ve sağa eğilir
@@ -1711,26 +1751,49 @@ function loop() {
       arm.el.rotation.x = arm.e * (1 - wave) + (.5 + Math.sin(t * 12) * .45) * wave;
     }
   });
+  // bilekler: yazarken ve mouse'tayken avuç aşağı bakar, parmaklar hafifçe öne-aşağı; sağ el kupaya uzanırken ve tutarken
+  // avucunu kulba döner (kavrama ekseni); el sallarken önkolla aynı hizada kalır
+  arms.forEach(arm => {
+    arm.sh.updateMatrixWorld(true);
+    arm.el.getWorldPosition(_ew); arm.wr.getWorldPosition(_ww);
+    YW.subVectors(_ew, _ww); YW.y = 0; if (YW.lengthSq() < 1e-6) YW.set(0, 0, 1); YW.normalize(); YW.y = .3; YW.normalize();
+    ZW.set(0, 1, 0).addScaledVector(YW, -YW.y).normalize(); XW.crossVectors(YW, ZW);
+    _wq.setFromRotationMatrix(_bm.makeBasis(XW, YW, ZW));
+    arm.el.getWorldQuaternion(_eq).invert(); const rest = _eq.clone().multiply(_wq);
+    const restW = arm.side > 0 ? 1 - wave : 1;
+    arm.wr.quaternion.identity().slerp(rest, restW);
+    if (arm.side > 0) {
+      const gripOn = sip.t >= SIP.reach * .4 && sip.t < SIP.lower + .15;
+      arm.wg += ((gripOn ? 1 : 0) - arm.wg) * Math.min(1, dt * 7);
+      if (arm.wg > .001) {
+        gripBasis(arm, sip.held ? sipTip(sip.t) : 0);
+        _wq.setFromRotationMatrix(_bm.makeBasis(XW, YW, ZW));
+        arm.wr.quaternion.slerp(_eq.multiply(_wq), arm.wg);
+      }
+    }
+    arm.wr.updateMatrixWorld(true);
+  });
   if (sip.t >= 0) {
-    const arm = arms[1]; arm.sh.updateMatrixWorld(true);
-    arm.el.localToWorld(_hw.set(0, -L2, 0));
-    if (!sip.held && sip.t < SIP.lower) sip.close = _hw.distanceTo(_g) < .035;
+    const arm = arms[1]; arm.wr.getWorldPosition(_hw);
+    if (!sip.held && sip.t < SIP.lower) sip.close = _hw.distanceTo(_g) < .03;
     if (!sip.held && sip.t >= SIP.reach - .001 && sip.t < SIP.lower && (sip.close || sip.wait >= .8)) {      // kavradı
       sip.g0.copy(desk.worldToLocal(_g.clone()));
       scene.attach(mg); items.mug.off = true;
-      sip.off0.copy(mg.position).sub(_hw); sip.held = true;
+      sip.k = 0; sip.m0p = mg.position.clone(); sip.m0q = mg.quaternion.clone(); sip.held = true;
     }
     if (sip.held) {
-      const p = sip.t, toMouth = p < SIP.lift ? ease((p - SIP.reach) / (SIP.lift - SIP.reach)) : p < SIP.drink ? 1 : 1 - ease((p - SIP.drink) / (SIP.lower - SIP.drink));
-      _off.lerpVectors(sip.off0, OFF_MOUTH, toMouth);
-      mg.position.copy(_hw).add(_off);
+      // kupa elle birlikte gider: kulbun dikey kolu parmakların kıvrımında (kavrarken kısa bir geçişle oturur)
+      const p = sip.t; gripBasis(arm, sipTip(p));
+      _mq.setFromRotationMatrix(_bm.makeBasis(ZW, XW, YW));
+      mugPt(_hw, GRIP.clone().negate(), _mp);
+      sip.k = Math.min(1, sip.k + dt / .2); const k = ease(sip.k);
+      mg.position.lerpVectors(sip.m0p, _mp, k); mg.quaternion.slerpQuaternions(sip.m0q, _mq, k);
       // güvenlik: masanın üstündeyken tabanı yüzeyin altına inemez
       const L = desk.worldToLocal(mg.position.clone());
       if (Math.abs(L.x) < DESK_HX + .05 && Math.abs(L.z) < DESK_HZ + .05 && L.y < DESK_Y + .002) { L.y = DESK_Y + .002; mg.position.copy(desk.localToWorld(L)); }
-      const tip = p >= SIP.lift && p < SIP.drink ? .65 * ease((p - SIP.lift) / .35) * (1 - ease((p - SIP.drink + .35) / .35)) : 0;
-      mg.rotation.set(.12 * toMouth + tip, mg.rotation.y, 0);
-      if (p >= SIP.lower) {                                       // masaya bıraktı
-        desk.attach(mg); mg.rotation.set(0, mg.rotation.y, 0);
+      if (p >= SIP.lower) {                                       // masaya bıraktı: dik, aynı yönde
+        desk.attach(mg); const e = new THREE.Euler().setFromQuaternion(mg.quaternion, 'YXZ'); mg.rotation.set(0, e.y, 0);
+        mg.position.y = Math.max(mg.position.y, DESK_Y);
         Object.assign(items.mug, { y: Math.max(0, mg.position.y - DESK_Y), v: 0, rx: 0, rz: 0, vrx: 0, vrz: 0, off: false });
         sip.held = false;
       }
@@ -1767,10 +1830,19 @@ function loop() {
       bl.rotation.x += (clamp(pitchF - headG.rotation.x, -.3, .3) - bl.rotation.x) * Math.min(1, dt * 10);
       bl.rotation.y += (clamp(yawF - headG.rotation.y, -.35, .35) - bl.rotation.y) * Math.min(1, dt * 10); }
   }
-  arms.forEach((arm, ai) => arm.fingers.forEach((fg, i) => {
-    const press = typing && !(arm.side > 0 && !(turbo > 0) && reachM) ? Math.max(0, Math.sin(t * 15 * fast + i * 1.9 + ai * 2.7)) * .55 : 0;
-    fg.rotation.x += (.35 + press + (arm.side > 0 && !typing ? .25 : 0) - fg.rotation.x) * Math.min(1, dt * 20);
-  }));
+  // parmaklar: yazarken sırayla tuşa basar, mouse'u tutarken hafif kıvrık, kupayı tutarken kulbu sarar, el sallarken açık
+  arms.forEach((arm, ai) => {
+    const grip = arm.side > 0 && sip.t >= SIP.reach - .25 && sip.t < SIP.lower + .05, open = arm.side > 0 && wave > .4;
+    const k = Math.min(1, dt * 18);
+    arm.fingers.forEach((fg, i) => {
+      const press = typing && !(arm.side > 0 && !(turbo > 0) && reachM) ? Math.max(0, Math.sin(t * 15 * fast + i * 1.9 + ai * 2.7)) * .5 : 0;
+      const a = grip ? 1.3 : open ? .08 : .38 + press + (arm.side > 0 && !typing ? .22 : 0);
+      const b = grip ? 1.25 : open ? .05 : .32 + press * .6 + (arm.side > 0 && !typing ? .2 : 0);
+      fg.rotation.x += (a - fg.rotation.x) * k; fg.userData.f2.rotation.x += (b - fg.userData.f2.rotation.x) * k;
+    });
+    arm.th.rotation.x += ((grip ? .75 : open ? .05 : .35) - arm.th.rotation.x) * k;
+    arm.th2.rotation.x += ((grip ? .6 : open ? 0 : .25) - arm.th2.rotation.x) * k;
+  });
 
   lampLight.intensity += ((lampOn ? 5 : 0) - lampLight.intensity) * Math.min(1, dt * 8);
 
