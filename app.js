@@ -1,0 +1,1223 @@
+// Yapım aşaması · 3B masa sahnesi.
+// Masa ve üstündeki eşyalar imleç yaklaşınca düşük yer çekiminde havalanır, imleç gidince yerine iner.
+// Her eşya tıklanabilir. Modeller dışarıdan yüklenmez; hepsi bu dosyada basit şekillerden kurulur.
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from './lib/RoundedBoxGeometry.js';
+
+const IZMIR = [27.14, 38.42];           // İzmir kent merkezi (yaklaşık)
+const DESK_Y = 0.78;                    // masa üst yüzeyi
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// Ülke adları (Türkçe). Listede olmayanlar verideki İngilizce adla görünür.
+// ülke adları Türkçe (Natural Earth properties.name anahtarlı)
+const TR = {
+  'Afghanistan':'Afganistan','Albania':'Arnavutluk','Algeria':'Cezayir','American Samoa':'Amerikan Samoası','Andorra':'Andorra',
+  'Angola':'Angola','Anguilla':'Anguilla','Antarctica':'Antarktika','Antigua and Barb.':'Antigua ve Barbuda','Argentina':'Arjantin',
+  'Armenia':'Ermenistan','Aruba':'Aruba','Ashmore and Cartier Is.':'Ashmore ve Cartier Adaları','Australia':'Avustralya',
+  'Austria':'Avusturya','Azerbaijan':'Azerbaycan','Bahamas':'Bahamalar','Bahrain':'Bahreyn','Bangladesh':'Bangladeş',
+  'Barbados':'Barbados','Belarus':'Belarus','Belgium':'Belçika','Belize':'Belize','Benin':'Benin','Bermuda':'Bermuda',
+  'Bhutan':'Butan','Bolivia':'Bolivya','Bosnia and Herz.':'Bosna-Hersek','Botswana':'Botsvana',
+  'Br. Indian Ocean Ter.':'Britanya Hint Okyanusu Toprakları','Brazil':'Brezilya','British Virgin Is.':'Britanya Virjin Adaları',
+  'Brunei':'Brunei','Bulgaria':'Bulgaristan','Burkina Faso':'Burkina Faso','Burundi':'Burundi','Cabo Verde':'Yeşil Burun Adaları',
+  'Cambodia':'Kamboçya','Cameroon':'Kamerun','Canada':'Kanada','Cayman Is.':'Cayman Adaları',
+  'Central African Rep.':'Orta Afrika Cumhuriyeti','Chad':'Çad','Chile':'Şili','China':'Çin','Colombia':'Kolombiya',
+  'Comoros':'Komorlar','Congo':'Kongo','Cook Is.':'Cook Adaları','Costa Rica':'Kosta Rika','Croatia':'Hırvatistan','Cuba':'Küba',
+  'Curaçao':'Curaçao','Cyprus':'Güney Kıbrıs','Czechia':'Çekya',"Côte d'Ivoire":'Fildişi Sahili',
+  'Dem. Rep. Congo':'Kongo Demokratik Cumhuriyeti','Denmark':'Danimarka','Djibouti':'Cibuti','Dominica':'Dominika',
+  'Dominican Rep.':'Dominik Cumhuriyeti','Ecuador':'Ekvador','Egypt':'Mısır','El Salvador':'El Salvador',
+  'Eq. Guinea':'Ekvator Ginesi','Eritrea':'Eritre','Estonia':'Estonya','Ethiopia':'Etiyopya','Faeroe Is.':'Faroe Adaları',
+  'Falkland Is.':'Falkland Adaları','Fiji':'Fiji','Finland':'Finlandiya','Fr. Polynesia':'Fransız Polinezyası',
+  'Fr. S. Antarctic Lands':'Fransız Güney Toprakları','France':'Fransa','Gabon':'Gabon','Gambia':'Gambiya','Georgia':'Gürcistan',
+  'Germany':'Almanya','Ghana':'Gana','Greece':'Yunanistan','Greenland':'Grönland','Grenada':'Grenada','Guam':'Guam',
+  'Guatemala':'Guatemala','Guernsey':'Guernsey','Guinea':'Gine','Guinea-Bissau':'Gine-Bissau','Guyana':'Guyana','Haiti':'Haiti',
+  'Heard I. and McDonald Is.':'Heard ve McDonald Adaları','Honduras':'Honduras','Hong Kong':'Hong Kong','Hungary':'Macaristan',
+  'Iceland':'İzlanda','India':'Hindistan','Indian Ocean Ter.':'Avustralya Hint Okyanusu Toprakları','Indonesia':'Endonezya',
+  'Iran':'İran','Iraq':'Irak','Ireland':'İrlanda','Isle of Man':'Man Adası','Israel':'İsrail','Italy':'İtalya',
+  'Jamaica':'Jamaika','Japan':'Japonya','Jersey':'Jersey','Jordan':'Ürdün','Kazakhstan':'Kazakistan','Kenya':'Kenya',
+  'Kiribati':'Kiribati','Kosovo':'Kosova','Kuwait':'Kuveyt','Kyrgyzstan':'Kırgızistan','Laos':'Laos','Latvia':'Letonya',
+  'Lebanon':'Lübnan','Lesotho':'Lesotho','Liberia':'Liberya','Libya':'Libya','Liechtenstein':'Lihtenştayn',
+  'Lithuania':'Litvanya','Luxembourg':'Lüksemburg','Macao':'Makao','Macedonia':'Kuzey Makedonya','Madagascar':'Madagaskar',
+  'Malawi':'Malavi','Malaysia':'Malezya','Maldives':'Maldivler','Mali':'Mali','Malta':'Malta','Marshall Is.':'Marshall Adaları',
+  'Mauritania':'Moritanya','Mauritius':'Mauritius','Mexico':'Meksika','Micronesia':'Mikronezya','Moldova':'Moldova',
+  'Monaco':'Monako','Mongolia':'Moğolistan','Montenegro':'Karadağ','Montserrat':'Montserrat','Morocco':'Fas',
+  'Mozambique':'Mozambik','Myanmar':'Myanmar','N. Cyprus':'Kuzey Kıbrıs','N. Mariana Is.':'Kuzey Mariana Adaları',
+  'Namibia':'Namibya','Nauru':'Nauru','Nepal':'Nepal','Netherlands':'Hollanda','New Caledonia':'Yeni Kaledonya',
+  'New Zealand':'Yeni Zelanda','Nicaragua':'Nikaragua','Niger':'Nijer','Nigeria':'Nijerya','Niue':'Niue',
+  'Norfolk Island':'Norfolk Adası','North Korea':'Kuzey Kore','Norway':'Norveç','Oman':'Umman','Pakistan':'Pakistan',
+  'Palau':'Palau','Palestine':'Filistin','Panama':'Panama','Papua New Guinea':'Papua Yeni Gine','Paraguay':'Paraguay',
+  'Peru':'Peru','Philippines':'Filipinler','Pitcairn Is.':'Pitcairn Adaları','Poland':'Polonya','Portugal':'Portekiz',
+  'Puerto Rico':'Porto Riko','Qatar':'Katar','Romania':'Romanya','Russia':'Rusya','Rwanda':'Ruanda',
+  'S. Geo. and the Is.':'Güney Georgia ve Güney Sandwich Adaları','S. Sudan':'Güney Sudan','Saint Helena':'Saint Helena',
+  'Saint Lucia':'Saint Lucia','Samoa':'Samoa','San Marino':'San Marino','Saudi Arabia':'Suudi Arabistan','Senegal':'Senegal',
+  'Serbia':'Sırbistan','Seychelles':'Seyşeller','Siachen Glacier':'Siachen Buzulu','Sierra Leone':'Sierra Leone',
+  'Singapore':'Singapur','Sint Maarten':'Sint Maarten','Slovakia':'Slovakya','Slovenia':'Slovenya',
+  'Solomon Is.':'Solomon Adaları','Somalia':'Somali','Somaliland':'Somaliland','South Africa':'Güney Afrika',
+  'South Korea':'Güney Kore','Spain':'İspanya','Sri Lanka':'Sri Lanka','St-Barthélemy':'Saint Barthélemy',
+  'St-Martin':'Saint Martin','St. Kitts and Nevis':'Saint Kitts ve Nevis','St. Pierre and Miquelon':'Saint Pierre ve Miquelon',
+  'St. Vin. and Gren.':'Saint Vincent ve Grenadinler','Sudan':'Sudan','Suriname':'Surinam','Sweden':'İsveç',
+  'Switzerland':'İsviçre','Syria':'Suriye','São Tomé and Principe':'São Tomé ve Príncipe','Taiwan':'Tayvan',
+  'Tajikistan':'Tacikistan','Tanzania':'Tanzanya','Thailand':'Tayland','Timor-Leste':'Doğu Timor','Togo':'Togo',
+  'Tonga':'Tonga','Trinidad and Tobago':'Trinidad ve Tobago','Tunisia':'Tunus','Turkey':'Türkiye',
+  'Turkmenistan':'Türkmenistan','Turks and Caicos Is.':'Turks ve Caicos Adaları','U.S. Virgin Is.':'ABD Virjin Adaları',
+  'Uganda':'Uganda','Ukraine':'Ukrayna','United Arab Emirates':'Birleşik Arap Emirlikleri','United Kingdom':'Birleşik Krallık',
+  'United States of America':'ABD','Uruguay':'Uruguay','Uzbekistan':'Özbekistan','Vanuatu':'Vanuatu','Vatican':'Vatikan',
+  'Venezuela':'Venezuela','Vietnam':'Vietnam','W. Sahara':'Batı Sahra','Wallis and Futuna Is.':'Wallis ve Futuna',
+  'Yemen':'Yemen','Zambia':'Zambiya','Zimbabwe':'Zimbabve','eSwatini':'Esvatini','Åland':'Åland Adaları'
+};
+const nameOf = f => TR[f.properties.name] || f.properties.name;
+// Siyasi harita renkleri (okul küresi gibi); komşu ülkeler farklı renk alır.
+const POLITICAL = ['#F6B8C8', '#FBE27E', '#AEE08F', '#F9C07D', '#C9B3EC', '#9FDCCB', '#F59E92'];
+
+const $ = s => document.querySelector(s);
+const bubble = $('#bubble');
+
+// ---------------------------------------------------------------- dünya verisi
+const world = await fetch('lib/countries-110m.json').then(r => r.json());
+const countries = topojson.feature(world, world.objects.countries).features;
+const neigh = topojson.neighbors(world.objects.countries.geometries);
+const colorIdx = [];
+countries.forEach((f, i) => {
+  const used = new Set(neigh[i].map(j => colorIdx[j]).filter(v => v !== undefined));
+  let c = (i * 3) % POLITICAL.length;
+  for (let k = 0; k < POLITICAL.length && used.has(c); k++) c = (c + 1) % POLITICAL.length;
+  colorIdx[i] = c;
+});
+countries.forEach((f, i) => { f.color = f.id === '010' ? '#F4F7F8' : POLITICAL[colorIdx[i]]; });
+const turkey = countries.find(f => f.id === '792');
+
+// ---------------------------------------------------------------- dokular (tuvalde çizilir)
+function canvasTex(w, h, draw) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const ctx = c.getContext('2d'); draw(ctx, w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  t.userData = { canvas: c, ctx };
+  return t;
+}
+
+const globeTex = canvasTex(2048, 1024, (ctx, w, h) => {
+  const proj = d3.geoEquirectangular().scale(w / (2 * Math.PI)).translate([w / 2, h / 2]);
+  const path = d3.geoPath(proj, ctx);
+  const sea = ctx.createLinearGradient(0, 0, 0, h);
+  sea.addColorStop(0, '#2F6FD3'); sea.addColorStop(.5, '#3B82E6'); sea.addColorStop(1, '#2F6FD3');
+  ctx.fillStyle = sea; ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); path(d3.geoGraticule10()); ctx.stroke();
+  for (const f of countries) { ctx.beginPath(); path(f); ctx.fillStyle = f.color; ctx.fill(); }
+  ctx.strokeStyle = 'rgba(70,60,60,.55)'; ctx.lineWidth = 1.1;
+  ctx.beginPath(); path(topojson.mesh(world, world.objects.countries, (a, b) => a !== b)); ctx.stroke();
+  ctx.strokeStyle = '#1B2A44'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.font = 'italic 600 22px Georgia,serif'; ctx.textAlign = 'center';
+  [['Atlas Okyanusu', -35, 15], ['Hint Okyanusu', 78, -25], ['Büyük Okyanus', -150, 5], ['Büyük Okyanus', 165, -10]]
+    .forEach(([t, lo, la]) => { const p = proj([lo, la]); ctx.fillText(t, p[0], p[1]); });
+});
+
+const mapTex = canvasTex(1024, 724, (ctx, w, h) => {
+  ctx.fillStyle = '#F3EAD3'; ctx.fillRect(0, 0, w, h);
+  const m = 28, iw = w - 2 * m, ih = h - 2 * m;
+  ctx.save(); ctx.beginPath(); ctx.rect(m, m, iw, ih); ctx.clip();
+  ctx.fillStyle = '#BFDCE9'; ctx.fillRect(m, m, iw, ih);
+  const proj = d3.geoMercator().fitExtent([[m + 70, m + 110], [w - m - 70, h - m - 110]], turkey);
+  const path = d3.geoPath(proj, ctx);
+  ctx.strokeStyle = 'rgba(40,80,100,.18)'; ctx.lineWidth = 1; ctx.beginPath(); path(d3.geoGraticule().step([2, 2])()); ctx.stroke();
+  for (const f of countries) {
+    ctx.beginPath(); path(f);
+    ctx.fillStyle = f === turkey ? '#F2C25B' : d3.interpolateRgb(f.color, '#EDE4CC')(.55); ctx.fill();
+    ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 2; ctx.stroke();
+  }
+  const iz = proj(IZMIR);
+  ctx.fillStyle = '#D9480F'; ctx.beginPath(); ctx.arc(iz[0], iz[1], 9, 0, 7); ctx.fill();
+  ctx.fillStyle = '#1B2A2C'; ctx.font = '700 26px system-ui,sans-serif'; ctx.fillText('İzmir', iz[0] + 14, iz[1] + 9);
+  ctx.restore();
+  ctx.strokeStyle = '#7A6A4A'; ctx.lineWidth = 3; ctx.strokeRect(m, m, iw, ih);
+  ctx.fillStyle = '#3A3226'; ctx.font = '700 40px Georgia,serif'; ctx.fillText('TÜRKİYE', m + 22, h - m - 24);
+});
+
+const compassTex = canvasTex(512, 512, (ctx, w) => {
+  const c = w / 2;
+  ctx.fillStyle = '#FBF6EA'; ctx.beginPath(); ctx.arc(c, c, c, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#3A3226';
+  for (let i = 0; i < 72; i++) {
+    const a = i / 72 * Math.PI * 2, r1 = i % 9 === 0 ? c - 52 : c - 34;
+    ctx.lineWidth = i % 9 === 0 ? 4 : 2;
+    ctx.beginPath(); ctx.moveTo(c + Math.sin(a) * r1, c - Math.cos(a) * r1); ctx.lineTo(c + Math.sin(a) * (c - 14), c - Math.cos(a) * (c - 14)); ctx.stroke();
+  }
+  ctx.fillStyle = '#3A3226'; ctx.font = '700 64px Georgia,serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  [['K', 0], ['D', 90], ['G', 180], ['B', 270]].forEach(([t, d]) => {
+    const a = d * Math.PI / 180; ctx.fillStyle = t === 'K' ? '#C0392B' : '#3A3226';
+    ctx.fillText(t, c + Math.sin(a) * (c - 105), c - Math.cos(a) * (c - 105));
+  });
+});
+
+// Ekran: solda kod yazılıyor, sağda sitenin önizlemesi beliriyor.
+const CODE = [
+  ['<!-- bakircaycbs.com -->', '#7F8C8D'],
+  ['<header class="site">', '#E06C75'],
+  ['  <img src="logo.png" alt="CBS">', '#E5C07B'],
+  ['  <h1>Bakırçay CBS</h1>', '#E5C07B'],
+  ['</header>', '#E06C75'],
+  ['<section id="haritalar">', '#E06C75'],
+  ['  <canvas id="kure"></canvas>', '#E5C07B'],
+  ['</section>', '#E06C75'],
+  ['', '#fff'],
+  ['const kure = new Kure("#kure");', '#61AFEF'],
+  ['kure.eksenEgimi(23.5);', '#61AFEF'],
+  ['kure.projeksiyon("ortografik");', '#61AFEF'],
+  ['kure.isaretle("İzmir", [27.14, 38.42]);', '#98C379'],
+  ['kure.dondur();', '#61AFEF'],
+  ['// yapım aşamasında…', '#7F8C8D'],
+];
+const TOTAL = CODE.reduce((s, l) => s + l[0].length + 1, 0);
+const screenTex = canvasTex(1024, 620, () => {});
+let typed = 0, typeSpeed = 22;
+function drawScreen(t) {
+  const { ctx } = screenTex.userData, w = 1024, h = 620, split = 560;
+  ctx.fillStyle = '#1E2227'; ctx.fillRect(0, 0, split, h);
+  ctx.fillStyle = '#16191D'; ctx.fillRect(0, 0, split, 40);
+  ['#FF5F56', '#FFBD2E', '#27C93F'].forEach((c, i) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(24 + i * 22, 20, 7, 0, 7); ctx.fill(); });
+  ctx.fillStyle = '#9AA4AE'; ctx.font = '600 17px ui-monospace,Consolas,monospace'; ctx.fillText('index.html', 100, 26);
+  let left = typed, y = 78, lastX = 30, lastY = 78;
+  ctx.font = '19px ui-monospace,Consolas,monospace';
+  CODE.forEach(([txt, col], i) => {
+    if (left <= 0) return;
+    const s = txt.slice(0, Math.max(0, left)); left -= txt.length + 1;
+    ctx.fillStyle = '#4B5563'; ctx.fillText(String(i + 1).padStart(2, ' '), 12, y);
+    ctx.fillStyle = col; ctx.fillText(s, 50, y);
+    lastX = 50 + ctx.measureText(s).width; lastY = y; y += 34;
+  });
+  if (Math.floor(t * 2) % 2 === 0) { ctx.fillStyle = '#4FD1DB'; ctx.fillRect(lastX + 2, lastY - 18, 10, 22); }
+  // önizleme
+  const p = Math.min(1, typed / TOTAL);
+  ctx.fillStyle = '#F4F7F7'; ctx.fillRect(split, 0, w - split, h);
+  ctx.fillStyle = '#E1E8E9'; ctx.fillRect(split, 0, w - split, 40);
+  ctx.fillStyle = '#FFFFFF'; ctx.fillRect(split + 60, 10, w - split - 80, 20);
+  ctx.fillStyle = '#55696C'; ctx.font = '15px system-ui,sans-serif'; ctx.fillText('bakircaycbs.com', split + 70, 25);
+  if (p > .15) { ctx.fillStyle = '#0F3D42'; ctx.fillRect(split, 40, w - split, 56);
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(split + 34, 68, 17, 0, 7); ctx.fill();
+    ctx.font = '700 20px system-ui,sans-serif'; ctx.fillText('Bakırçay CBS', split + 62, 75); }
+  if (p > .45) {
+    const cx = split + (w - split) / 2, cy = 290, r = 120 * Math.min(1, (p - .45) / .25);
+    ctx.fillStyle = '#3B82E6'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
+    ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.clip();
+    const pr = d3.geoOrthographic().scale(r).translate([cx, cy]).rotate([-30 + t * 20, -25]);
+    const pa = d3.geoPath(pr, ctx);
+    for (const f of countries) { ctx.beginPath(); pa(f); ctx.fillStyle = f.color; ctx.fill(); }
+    ctx.restore();
+  }
+  if (p > .9) { ctx.fillStyle = '#0F2224'; ctx.font = '700 26px system-ui,sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('Yapım aşamasında', split + (w - split) / 2, 470); ctx.textAlign = 'left';
+    ctx.fillStyle = '#1F7F86'; ctx.fillRect(split + 150, 500, w - split - 300, 40);
+    ctx.fillStyle = '#fff'; ctx.font = '700 17px system-ui,sans-serif'; ctx.fillText('Topluluğa katıl', split + 175, 526); }
+  screenTex.needsUpdate = true;
+}
+
+// ---------------------------------------------------------------- sahne
+const canvas = $('#scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 60);
+const LOOK = new THREE.Vector3(-0.05, 0.78, 0.1);
+
+scene.add(new THREE.HemisphereLight(0xE4F6FF, 0x22474C, 1.1));
+const sun = new THREE.DirectionalLight(0xFFF0DD, 2.4);
+sun.position.set(2.5, 5, 3); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -2.4, right: 2.4, top: 2.4, bottom: -2.4, near: 1, far: 12 });
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
+scene.add(sun);
+const rim = new THREE.DirectionalLight(0x7FE3EC, 1.2); rim.position.set(-3, 2.5, -3); scene.add(rim);
+
+const mat = (color, roughness = .7, metalness = 0, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
+function mesh(geo, material, parent, pos = [0, 0, 0], rot = [0, 0, 0]) {
+  const m = new THREE.Mesh(geo, material); m.position.set(...pos); m.rotation.set(...rot);
+  m.castShadow = true; m.receiveShadow = true; parent.add(m); return m;
+}
+const rbox = (w, h, d, r = .012) => new RoundedBoxGeometry(w, h, d, 3, r);
+
+// Zemin yok: masa uzayda süzülür.
+
+// Etkileşimli eşyalar: her biri kendi grubunda, havalanma durumu ayrı tutulur.
+// Seçenekler: push (imleçten kaçar), tilt (havada eğilir), lift (yükselme çarpanı)
+const items = {};
+const pickables = [];
+function item(name, parent, x, y, z, opt = {}) {
+  const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g);
+  items[name] = { name, group: g, baseY: y, y: 0, v: 0, rx: 0, rz: 0, vrx: 0, vrz: 0, ox: 0, oz: 0, s: 1, phase: Math.random() * 6.28,
+    ax: Math.random() - .5, az: Math.random() - .5, wx: x, wz: z, push: true, tilt: 1, lift: 1, ...opt };
+  return g;
+}
+function tag(group, name) { group.traverse(o => { if (o.isMesh) { o.userData.item = name; pickables.push(o); } }); }
+
+// Masa (masa da havalanır; üstündekiler onunla birlikte yükselir)
+const desk = item('desk', scene, 0, 0, 0, { push: false });
+const wood = mat('#C8915B', .55);
+mesh(rbox(2.2, .06, 1.05, .02), wood, desk, [0, DESK_Y - .03, 0]);
+const legM = mat('#2A3236', .5, .3);
+[[-1.03, -.45], [1.03, -.45], [-1.03, .45]].forEach(([x, z]) => mesh(rbox(.05, .72, .05, .01), legM, desk, [x, .36, z]));
+// Çekmeceli dolap: gövde + öne kayan üç çekmece (kapalıyken kutular gövdenin içinde gizli kalır)
+const cabM = mat('#E9E4DA', .6), trayM = mat('#D8D0C1', .8);
+mesh(rbox(.46, .66, .95, .015), cabM, desk, [.8, .36, -.005]);
+const TRAY_Y = -.074;                      // çekmece tabanının üst yüzü (çekmecenin kendi uzayında)
+const drawers = [.575, .36, .145].map((y, i) => {
+  const g = new THREE.Group(); g.position.set(.8, y, .47); desk.add(g);
+  mesh(rbox(.44, .195, .022, .008), cabM, g, [0, 0, .011]);
+  mesh(rbox(.02, .02, .17, .008), legM, g, [0, 0, .032], [0, Math.PI / 2, 0]);
+  mesh(new THREE.BoxGeometry(.4, .012, .86), trayM, g, [0, -.08, -.43]);
+  [-1, 1].forEach(s => mesh(new THREE.BoxGeometry(.012, .14, .86), trayM, g, [s * .194, -.02, -.43]));
+  mesh(new THREE.BoxGeometry(.4, .14, .012), trayM, g, [0, -.02, -.855]);
+  tag(g, 'drawer' + i);
+  return { g, open: 0, target: 0, v: 0 };
+});
+const DRAWER_OUT = .36;
+const DESK_HX = 1.1, DESK_HZ = .525;
+
+// Monitör ve ekran
+const mon = item('screen', desk, -.3, DESK_Y, -.3);
+mon.rotation.y = .16;
+const dark = mat('#1C2125', .4, .2);
+mesh(rbox(.24, .014, .17, .006), dark, mon, [0, .007, 0]);
+mesh(rbox(.045, .3, .03, .008), dark, mon, [0, .16, -.03]);
+const bezel = mesh(rbox(.9, .55, .035, .015), dark, mon, [0, .45, 0], [-.06, 0, 0]);
+const screenMat = new THREE.MeshBasicMaterial({ map: screenTex, toneMapped: false });
+const screen = new THREE.Mesh(new THREE.PlaneGeometry(.86, .51), screenMat); screen.position.z = .0185; bezel.add(screen);
+tag(mon, 'screen');
+
+// Klavye (ayrı)
+const kb = item('keyboard', desk, -.44, DESK_Y, .25);
+kb.rotation.y = .06;
+mesh(rbox(.44, .022, .15, .008), mat('#E8ECEE', .5), kb, [0, .011, 0]);
+const keys = new THREE.InstancedMesh(rbox(.026, .012, .026, .004), mat('#FFFFFF', .45), 52);
+keys.castShadow = true; let k = 0; const dm = new THREE.Object3D();
+for (let r = 0; r < 4; r++) for (let c = 0; c < 13; c++) { dm.position.set(-.198 + c * .033, .027, -.05 + r * .033); dm.updateMatrix(); keys.setMatrixAt(k++, dm.matrix); }
+kb.add(keys);
+tag(kb, 'keyboard');
+
+// Mouse pad: sürüklenebilir, masa kenarından taşan kısmı kenarda kıvrılıp sarkar.
+const PAD_W = .27, PAD_D = .22;
+const padTex = canvasTex(512, 418, (ctx, w, h) => {
+  ctx.fillStyle = '#123A3F'; ctx.fillRect(0, 0, w, h);
+  const proj = d3.geoEquirectangular().fitExtent([[24, 40], [w - 24, h - 60]], { type: 'Sphere' });
+  const path = d3.geoPath(proj, ctx);
+  ctx.strokeStyle = 'rgba(79,209,219,.25)'; ctx.lineWidth = 1; ctx.beginPath(); path(d3.geoGraticule10()); ctx.stroke();
+  ctx.fillStyle = 'rgba(79,209,219,.55)'; ctx.beginPath(); for (const f of countries) path(f); ctx.fill();
+  ctx.fillStyle = '#F2C25B'; ctx.beginPath(); path(turkey); ctx.fill();
+  ctx.fillStyle = 'rgba(234,244,244,.85)'; ctx.font = '700 22px system-ui,sans-serif'; ctx.fillText('BAKIRÇAY CBS', 24, h - 22);
+});
+const padGeo = new THREE.PlaneGeometry(PAD_W, PAD_D, 30, 24); padGeo.rotateX(-Math.PI / 2);
+const padBase = padGeo.attributes.position.array.slice();
+const pad = item('pad', desk, -.02, DESK_Y + .003, .27, { push: false, tilt: 0, lift: .35 });
+mesh(padGeo, mat('#FFFFFF', .85, 0, { map: padTex }), pad).castShadow = true;
+mesh(padGeo, mat('#151A1C', .95, 0, { side: THREE.BackSide }), pad, [0, -.002, 0]);
+tag(pad, 'pad');
+// Mouse: pedden bağımsız, ayrı tutulup taşınır. Pedin üstündeyse ped kalınlığı kadar yukarıda durur.
+const ms = item('mouse', desk, .01, DESK_Y, .28, { push: false, tilt: 0, lift: .35 });
+const mouseG = new THREE.Group(); ms.add(mouseG);
+const mouseBody = mesh(new THREE.SphereGeometry(.032, 32, 20), mat('#F4F6F7', .35), mouseG, [0, .012, 0]); mouseBody.scale.set(1, .48, 1.55);
+mesh(new THREE.CylinderGeometry(.006, .006, .008, 12), mat('#2A3236', .4), mouseG, [0, .026, -.022], [0, 0, Math.PI / 2]);
+tag(ms, 'mouse');
+// Sürüklenen eşyaların gitmek istediği yer (bırakınca da oraya kayarak varır) ve masada kalabilecekleri sınır
+const goals = {
+  pad: { x: items.pad.wx, z: items.pad.wz, vx: 0, vz: 0, hx: DESK_HX, hz: DESK_HZ },
+  mouse: { x: items.mouse.wx, z: items.mouse.wz, vx: 0, vz: 0, hx: DESK_HX - .04, hz: DESK_HZ - .06 },
+};
+function mouseOnPad() {
+  const p = items.pad, m = items.mouse;
+  return Math.abs(m.wx - p.wx) < PAD_W / 2 && Math.abs(m.wz - p.wz) < PAD_D / 2;
+}
+
+// Pedin her köşesi masa kenarını geçince yuvarlanarak aşağı sarkar (yarıçap PAD_R, sonra düşey iner).
+const PAD_R = .035;
+function bendAxis(c, half) {
+  const s = Math.abs(c) - half; if (s <= 0) return [c, 0];
+  const sg = Math.sign(c), arc = PAD_R * Math.PI / 2;
+  if (s < arc) return [sg * (half + PAD_R * Math.sin(s / PAD_R)), -PAD_R * (1 - Math.cos(s / PAD_R))];
+  return [sg * (half + PAD_R), -PAD_R - (s - arc)];
+}
+function updatePad() {
+  const it = items.pad, cx = it.wx + it.ox, cz = it.wz + it.oz, pos = padGeo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const X = cx + padBase[i * 3], Z = cz + padBase[i * 3 + 2];
+    const [nx, yx] = bendAxis(X, DESK_HX), [nz, yz] = bendAxis(Z, DESK_HZ);
+    pos.setXYZ(i, nx - cx, Math.min(yx, yz) + (yx < 0 && yz < 0 ? Math.max(yx, yz) : 0), nz - cz);
+  }
+  pos.needsUpdate = true; padGeo.computeVertexNormals(); padGeo.computeBoundingSphere();
+}
+
+// Dünya küresi (okul küresi: siyah ayak, yarım meridyen halkası, 23,5° eğik eksen)
+const gl = item('globe', desk, .66, DESK_Y, -.2);
+const black = mat('#141618', .35, .4);
+mesh(new THREE.CylinderGeometry(.1, .115, .028, 48), black, gl, [0, .014, 0]);
+mesh(new THREE.CylinderGeometry(.018, .05, .12, 32), black, gl, [0, .088, 0]);
+const TILT = 0.41, R = .15;
+const pedTop = new THREE.Vector3(0, .148, 0);
+const tiltG = new THREE.Group(); tiltG.position.set(pedTop.x - Math.sin(TILT) * (R + .02), pedTop.y + Math.cos(TILT) * (R + .02), 0);
+tiltG.rotation.z = TILT; gl.add(tiltG);
+mesh(new THREE.TorusGeometry(R + .02, .007, 10, 64, Math.PI), black, tiltG, [0, 0, 0], [0, 0, -Math.PI / 2]);
+mesh(new THREE.CylinderGeometry(.005, .005, 2 * R + .05, 8), mat('#8C8F93', .3, .9), tiltG);
+const spinner = new THREE.Group(); tiltG.add(spinner); spinner.rotation.y = -1.5;
+mesh(new THREE.SphereGeometry(R, 64, 48), mat('#FFFFFF', .32, 0, { map: globeTex }), spinner);
+tag(gl, 'globe');
+
+// Kağıt Türkiye haritası (mouse pedinden ayrı, sağda)
+const mp = item('map', desk, .4, DESK_Y, .12);
+mp.rotation.y = -.2;
+const paper = mat('#F3EAD3', .9);
+mesh(new THREE.BoxGeometry(.4, .003, .28), [paper, paper, mat('#FFFFFF', .85, 0, { map: mapTex }), paper, paper, paper], mp, [0, .0015, 0]);
+tag(mp, 'map');
+
+// Pusula: üst çekmecede başlar. Gövdesinden tutulup taşınır, kuzeydeki tutamaktan tutulup çevrilir;
+// iğne hep kuzeyi (−z) gösterir. Masanın ya da açık çekmecenin dışına bırakılırsa uzayda süzülüp kaybolur.
+const cp = item('compass', desk, .82, DESK_Y, .33, { push: false, tilt: .4, off: true });
+const brass = mat('#C9A24A', .32, .85);
+mesh(new THREE.CylinderGeometry(.075, .078, .03, 48), brass, cp, [0, .015, 0]);
+mesh(new THREE.TorusGeometry(.072, .006, 8, 48), brass, cp, [0, .031, 0], [Math.PI / 2, 0, 0]);
+mesh(new THREE.CircleGeometry(.066, 48), mat('#FFFFFF', .6, 0, { map: compassTex }), cp, [0, .0305, 0], [-Math.PI / 2, 0, 0]);
+const knob = mesh(new THREE.SphereGeometry(.016, 16, 12), brass, cp, [0, .02, -.086]);   // kuzeydeki tutamak
+const needle = new THREE.Group(); needle.position.y = .037; cp.add(needle);
+const nN = mesh(new THREE.ConeGeometry(.011, .055, 4), mat('#C0392B', .4), needle, [0, 0, -.0275], [-Math.PI / 2, 0, 0]); nN.scale.z = .35;
+const nS = mesh(new THREE.ConeGeometry(.011, .055, 4), mat('#F4F1EA', .4), needle, [0, 0, .0275], [Math.PI / 2, 0, 0]); nS.scale.z = .35;
+mesh(new THREE.CylinderGeometry(.006, .006, .008, 16), brass, needle);
+tag(cp, 'compass');
+knob.userData.part = 'handle';
+// başlangıçta üst çekmecenin içinde, ön tarafa yakın
+drawers[0].g.add(cp); cp.position.set(.04, TRAY_Y, -.13); cp.rotation.y = .3;
+let cpDrawer = 0;                           // pusula hangi çekmecede (0 üst, 1 orta, 2 alt)
+const DRAWER_NAMES = ['üst', 'orta', 'alt'];
+let cpState = 'drawer';                    // drawer | desk | held | falling | lost | gone
+const carry = { target: new THREE.Vector3(), v: new THREE.Vector3(), prev: new THREE.Vector3() };
+const fall = { vy: 0, ty: 0, dest: 'desk' };
+const lost = { v: new THREE.Vector3(), t: 0 };
+
+// Kupa
+const mg = item('mug', desk, .0, DESK_Y, .095);   // mouse pad ile ekran arasında
+const mugM = mat('#1F7F86', .35);
+mesh(new THREE.CylinderGeometry(.045, .042, .1, 36, 1, true), mugM, mg, [0, .05, 0]).material.side = THREE.DoubleSide;
+mesh(new THREE.CircleGeometry(.042, 32), mugM, mg, [0, .002, 0], [-Math.PI / 2, 0, 0]);
+mesh(new THREE.CircleGeometry(.043, 32), mat('#3B2416', .3), mg, [0, .085, 0], [-Math.PI / 2, 0, 0]);
+mesh(new THREE.TorusGeometry(.028, .008, 10, 24, Math.PI * 1.2), mugM, mg, [.045, .052, 0], [0, 0, -Math.PI * .6]);
+tag(mg, 'mug');
+
+// Atlas kitapları (arka sol köşe)
+const bk = item('books', desk, -.93, DESK_Y, -.3);
+[['#2F5D8A', .02, 0], ['#B4473A', -.06, .048], ['#E2A93B', .09, .096]].forEach(([c, r, y]) => {
+  const b = mesh(rbox(.26, .048, .19, .006), mat(c, .7), bk, [0, y + .024, 0], [0, r, 0]);
+  mesh(new THREE.BoxGeometry(.25, .036, .185), mat('#F3EAD3', .8), b, [.008, 0, 0]);
+});
+tag(bk, 'books');
+
+// Masa lambası (ön sol köşe; ekranın önünden klavyeye bakar)
+const lp = item('lamp', desk, -.98, DESK_Y, .14);
+const lampM = mat('#E2A93B', .45, .2);
+mesh(new THREE.CylinderGeometry(.075, .085, .022, 36), lampM, lp, [0, .011, 0]);
+lp.rotation.y = -.12;
+const arm1 = new THREE.Group(); arm1.position.y = .02; arm1.rotation.z = -.22; lp.add(arm1);
+mesh(new THREE.CylinderGeometry(.01, .01, .46, 12), lampM, arm1, [0, .23, 0]);
+const arm2 = new THREE.Group(); arm2.position.y = .46; arm2.rotation.z = -1.8; arm1.add(arm2);
+mesh(new THREE.SphereGeometry(.018, 16, 12), lampM, arm2);
+mesh(new THREE.CylinderGeometry(.009, .009, .3, 12), lampM, arm2, [0, .15, 0]);
+const head = new THREE.Group(); head.position.y = .3; head.rotation.z = 1.7; arm2.add(head);
+mesh(new THREE.ConeGeometry(.07, .11, 32, 1, true), lampM, head, [0, -.03, 0]).material.side = THREE.DoubleSide;
+const bulb = new THREE.Mesh(new THREE.SphereGeometry(.03, 16, 12), new THREE.MeshBasicMaterial({ color: '#FFF4D6' }));
+bulb.position.y = -.07; head.add(bulb);
+const lampLight = new THREE.SpotLight(0xFFD9A0, 0, 2.5, .8, .6, 1.2); lampLight.position.y = -.07; head.add(lampLight);
+lampLight.target.position.set(-.45, DESK_Y, .25); scene.add(lampLight.target);
+let lampOn = true;
+tag(lp, 'lamp');
+
+// ---------------------------------------------------------------- sandalye ve tasarımcı
+const gc = item('girl', scene, -.38, 0, .68, { push: false });
+gc.rotation.y = .08;
+const chairM = mat('#24383B', .6, .1);
+mesh(rbox(.42, .05, .4, .015), chairM, gc, [0, .5, 0]);
+mesh(rbox(.42, .42, .05, .015), chairM, gc, [0, .8, .22], [-.08, 0, 0]);
+mesh(new THREE.CylinderGeometry(.022, .022, .42, 12), mat('#8C8F93', .3, .8), gc, [0, .27, 0]);
+for (let i = 0; i < 5; i++) {
+  const a = i / 5 * Math.PI * 2;
+  mesh(rbox(.24, .02, .03, .008), chairM, gc, [Math.sin(a) * .12, .05, Math.cos(a) * .12], [0, a + Math.PI / 2, 0]);
+  mesh(new THREE.SphereGeometry(.018, 10, 8), dark, gc, [Math.sin(a) * .23, .02, Math.cos(a) * .23]);
+}
+
+// İki nokta arasına sivrilen bir uzuv (ekleme yerleri küreyle yumuşatılır)
+function limb(parent, a, b, r1, r2, m) {
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
+  const c = mesh(new THREE.CylinderGeometry(r2, r1, A.distanceTo(B), 24, 1, true), m, parent);
+  c.position.copy(A).add(B).multiplyScalar(.5);
+  c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize());
+  mesh(new THREE.SphereGeometry(r1, 24, 16), m, parent, a);
+  mesh(new THREE.SphereGeometry(r2, 24, 16), m, parent, b);
+}
+// Stilize karakter (Blender tarzı): büyük kafa, iri gözler, topuzlu saç, kareli pijama, peluş terlik
+const skin = new THREE.MeshPhysicalMaterial({ color: '#F3C6A5', roughness: .55, sheen: .5, sheenColor: new THREE.Color('#FFB59C'), sheenRoughness: .8 });
+const hairM = new THREE.MeshPhysicalMaterial({ color: '#4B2B1B', roughness: .42, sheen: 1, sheenColor: new THREE.Color('#B07A50'), sheenRoughness: .35, clearcoat: .25, clearcoatRoughness: .45 });
+// Kareli pijama kumaşı: krem zemin, teal geniş bant, lacivert ve ince kırmızı çizgiler
+const PLAID = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
+  x.fillStyle = '#F0E6D2'; x.fillRect(0, 0, 256, 256);
+  const st = (p, w, col, a) => { x.globalAlpha = a; x.fillStyle = col; x.fillRect(p, 0, w, 256); x.fillRect(0, p, 256, w); };
+  st(0, 112, '#2E8C8F', .6); st(168, 44, '#1F4A63', .45); st(50, 10, '#1F4A63', .5);
+  st(140, 4, '#D0533F', .7); st(228, 3, '#FFFFFF', .8);
+  x.globalAlpha = 1;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+  return t;
+})();
+const pj = (rx, ry) => { const t = PLAID.clone(); t.repeat.set(rx, ry); t.needsUpdate = true;
+  return new THREE.MeshPhysicalMaterial({ map: t, roughness: .92, sheen: .9, sheenColor: new THREE.Color('#FFFFFF'), sheenRoughness: .75 }); };
+const pjBody = pj(7, 3.2), pjArm = pj(3, 2.4), pjLeg = pj(4, 3.2), pjBall = pj(3, 1.6);
+const trimM = new THREE.MeshPhysicalMaterial({ color: '#F6F0E2', roughness: .7, sheen: .6, sheenColor: new THREE.Color('#FFFFFF') });
+const slipperM = new THREE.MeshPhysicalMaterial({ color: '#F4D6CF', roughness: 1, sheen: 1, sheenColor: new THREE.Color('#FFFFFF'), sheenRoughness: .9 });
+const tieM = mat('#E8735F', .5);
+
+const girl = new THREE.Group(); girl.position.y = .525; gc.add(girl);
+// kalça ve bacaklar (oturur): pijama altı, bilekte biye, ponponlu terlik
+const pelvis = mesh(new THREE.SphereGeometry(.14, 32, 20), pjLeg, girl, [0, .075, 0]); pelvis.scale.set(1, .55, .85);
+[-1, 1].forEach(s => {
+  limb(girl, [s * .075, .075, -.02], [s * .085, .085, -.36], .068, .053, pjLeg);
+  limb(girl, [s * .085, .085, -.36], [s * .088, -.36, -.39], .05, .042, pjLeg);
+  mesh(new THREE.TorusGeometry(.042, .009, 10, 28), trimM, girl, [s * .088, -.36, -.39], [Math.PI / 2, 0, 0]);
+  mesh(new THREE.CylinderGeometry(.027, .03, .06, 16), skin, girl, [s * .088, -.395, -.39]);
+  const sl = mesh(new THREE.SphereGeometry(.06, 28, 18), slipperM, girl, [s * .088, -.425, -.44]); sl.scale.set(.8, .55, 1.55);
+  mesh(new THREE.SphereGeometry(.024, 16, 12), slipperM, girl, [s * .088, -.39, -.51]);   // ponpon
+});
+// gövde: pijama üstü, yakada ve önde krem biye, düğmeler
+const torso = new THREE.Group(); torso.position.y = .1; torso.rotation.x = -.1; girl.add(torso);
+const prof = [[0, 0], [.125, .01], [.134, .07], [.116, .16], [.124, .24], [.142, .3], [.136, .345], [.095, .385], [.045, .405], [0, .41]]
+  .map(([r, y]) => new THREE.Vector2(r, y));
+mesh(new THREE.LatheGeometry(prof, 48), pjBody, torso).scale.z = .74;
+const collar = mesh(new THREE.TorusGeometry(.055, .018, 12, 32), pjBall, torso, [0, .392, .006], [Math.PI / 2 - .15, 0, 0]); collar.scale.set(1.05, .8, .55);
+mesh(new THREE.TorusGeometry(.048, .006, 8, 32), trimM, torso, [0, .4, 0], [Math.PI / 2 - .15, 0, 0]);
+[[.33, .098], [.26, .094], [.19, .087], [.12, .088]].forEach(([y, r]) =>
+  mesh(new THREE.SphereGeometry(.009, 12, 8), trimM, torso, [0, y, -r - .004]).scale.z = .5);
+mesh(new THREE.CylinderGeometry(.034, .036, .07, 20), skin, torso, [0, .43, 0]);   // boyun
+// kafa
+const headG = new THREE.Group(); headG.position.y = .548; torso.add(headG);
+mesh(new THREE.SphereGeometry(.1, 48, 36), skin, headG).scale.set(.96, 1, .98);
+mesh(new THREE.SphereGeometry(.082, 40, 30), skin, headG, [0, -.038, -.018]).scale.set(.92, .82, .96);   // yanak ve çene
+const eyeWhite = new THREE.MeshPhysicalMaterial({ color: '#FFFFFF', roughness: .15, clearcoat: 1 });
+const eyeIris = new THREE.MeshPhysicalMaterial({ color: '#5A3A22', roughness: .2, clearcoat: 1 });
+const eyeDark = new THREE.MeshPhysicalMaterial({ color: '#141010', roughness: .2, clearcoat: 1 });
+const eyeShine = new THREE.MeshBasicMaterial({ color: '#FFFFFF' });
+const blushM = new THREE.MeshBasicMaterial({ color: '#FF8C80', transparent: true, opacity: .35, depthWrite: false });
+[-1, 1].forEach(s => {
+  const eye = new THREE.Group(); eye.position.set(s * .037, -.004, -.08); headG.add(eye);
+  mesh(new THREE.SphereGeometry(.021, 24, 18), eyeWhite, eye);
+  mesh(new THREE.SphereGeometry(.0145, 24, 16), eyeIris, eye, [0, -.003, -.0165]).scale.z = .38;
+  mesh(new THREE.SphereGeometry(.008, 16, 12), eyeDark, eye, [0, -.003, -.0205]).scale.z = .38;
+  mesh(new THREE.SphereGeometry(.0036, 10, 8), eyeShine, eye, [.004, .003, -.0235]);
+  mesh(new THREE.SphereGeometry(.0018, 8, 6), eyeShine, eye, [-.004, -.007, -.0228]);
+  mesh(new THREE.SphereGeometry(.0224, 24, 12, 0, Math.PI * 2, 0, Math.PI * .27), skin, eye, [0, 0, 0], [-.12, 0, 0]);   // üst göz kapağı
+  mesh(new THREE.TorusGeometry(.0218, .0026, 6, 20, Math.PI), eyeDark, eye, [0, .002, -.006], [-.3, 0, 0]);               // kirpik
+  mesh(new THREE.TorusGeometry(.0055, .0022, 6, 8, Math.PI * .6), eyeDark, eye, [s * .021, .012, -.006], [0, 0, s > 0 ? .2 : Math.PI * .4]);   // dış kirpik ucu
+  const brow = mesh(new THREE.CapsuleGeometry(.0045, .02, 4, 8), hairM, headG, [s * .038, .048, -.084], [0, 0, Math.PI / 2 + s * .18]);
+  const b = mesh(new THREE.CircleGeometry(.016, 20), blushM, headG, [s * .058, -.036, -.075], [0, Math.PI + s * .55, 0]);
+});
+mesh(new THREE.SphereGeometry(.011, 14, 10), skin, headG, [0, -.022, -.1]).scale.set(1, .85, .9);       // burun
+mesh(new THREE.TorusGeometry(.0125, .0028, 6, 16, Math.PI), mat('#B4564A', .5), headG, [0, -.052, -.096], [0, 0, Math.PI]);   // gülümseme
+// saç: tepe ve arka kabuk (yüz açık), kâkül, yan tutamlar, topuz ve toka
+const shellR = .107;
+mesh(new THREE.SphereGeometry(shellR, 48, 24, 0, Math.PI * 2, 0, Math.PI * .31), hairM, headG, [0, .004, .004]).scale.set(.97, 1.04, 1);
+mesh(new THREE.SphereGeometry(shellR, 48, 32, -Math.PI / 2 + 1.05, Math.PI * 2 - 2.1, 0, Math.PI * .8), hairM, headG, [0, .004, .006]).scale.set(.97, 1.04, 1); // arka kabuk ense hizasına iner
+const fringe = [[.024, .078, -.078, -.42, .042], [-.034, .08, -.074, .3, .036], [.062, .046, -.066, -.9, .028]];
+fringe.forEach(([x, y, z, rz, r]) => { const f = mesh(new THREE.SphereGeometry(r, 24, 16), hairM, headG, [x, y, z], [-.25, 0, rz]); f.scale.set(1.25, .5, .55); });
+[-1, 1].forEach(s => { const lock = mesh(new THREE.SphereGeometry(.028, 20, 14), hairM, headG, [s * .088, -.05, -.04], [.1, 0, s * .12]); lock.scale.set(.42, 1.9, .8); });
+const bunDir = new THREE.Vector3(0, .78, .62).normalize();
+mesh(new THREE.SphereGeometry(.054, 32, 24), hairM, headG, bunDir.clone().multiplyScalar(.142).toArray()).scale.set(1, .92, 1);
+mesh(new THREE.SphereGeometry(.03, 20, 14), hairM, headG, bunDir.clone().multiplyScalar(.15).add(new THREE.Vector3(.03, .02, -.012)).toArray());
+const tie = mesh(new THREE.TorusGeometry(.036, .012, 12, 28), tieM, headG, bunDir.clone().multiplyScalar(.103).toArray());
+tie.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), bunDir);
+// kollar: omuz → dirsek → bilek → el; konumları her karede ters kinematikle hesaplanır
+const L1 = .24, L2 = .235;
+const arms = [-1, 1].map(side => {
+  const sh = new THREE.Group(); sh.position.set(side * .145, .315, 0); torso.add(sh);
+  mesh(new THREE.SphereGeometry(.049, 24, 16), pjBall, sh);
+  limb(sh, [0, 0, 0], [0, -L1, 0], .047, .039, pjArm);
+  const el = new THREE.Group(); el.position.y = -L1; sh.add(el);
+  limb(el, [0, 0, 0], [0, -.18, 0], .039, .034, pjArm);
+  mesh(new THREE.TorusGeometry(.034, .008, 8, 24), trimM, el, [0, -.18, 0], [Math.PI / 2, 0, 0]);   // manşet biyesi
+  limb(el, [0, -.18, 0], [0, -.205, 0], .022, .021, skin);
+  const hand = mesh(new THREE.CapsuleGeometry(.021, .028, 6, 14), skin, el, [0, -L2 + .006, 0]); hand.scale.set(1.08, 1, .62);
+  mesh(new THREE.CapsuleGeometry(.0085, .016, 4, 8), skin, el, [side * -.025, -.214, -.008], [0, 0, side * .5]);   // başparmak
+  return { sh, el, side, q: new THREE.Quaternion(), e: 1.4 };
+});
+tag(gc, 'girl');
+// Sandalye sürüklenir: masanın önünde serbest, masanın altına giremez (zmin); bırakınca kayarak durur
+goals.girl = { x: items.girl.wx, z: items.girl.wz, vx: 0, vz: 0, hx: 1.35, hz: 1.3, zmin: DESK_HZ + .1 };
+// Sandalye ve bacaklar masa ayaklarına ve çekmeceli dolaba girmesin: engeller masanın XZ düzleminde kutular
+// [x0, x1, z0, z1]; dolabın önü açık çekmeceler kadar uzar. Örnek noktalar sandalyenin kendi uzayında [x, z, yarıçap].
+const CHAIR_PTS = [[0, 0, .22], [-.085, -.36, .06], [.085, -.36, .06], [-.088, -.47, .055], [.088, -.47, .055], [-.088, -.53, .03], [.088, -.53, .03], [-.08, -.2, .065], [.08, -.2, .065]];
+function chairObstacles() {
+  const open = Math.max(...drawers.map(d => d.open));
+  return [[-1.055, -1.005, .425, .475], [-1.055, -1.005, -.475, -.425], [1.005, 1.055, -.475, -.425], [.57, 1.03, -.48, .49 + open + .02]];
+}
+function resolveChair(pos, yaw) {
+  const c = Math.cos(yaw), sn = Math.sin(yaw), obs = chairObstacles();
+  for (let iter = 0; iter < 4; iter++) {
+    let moved = false;
+    for (const [lx, lz, r0] of CHAIR_PTS) {
+      const r = r0 + .015;   // küçük pay: kayan çekmece bir kare geride kalsa da bacağa girmez
+      const px = pos.x + lx * c + lz * sn, pz = pos.z - lx * sn + lz * c;
+      for (const [x0, x1, z0, z1] of obs) {
+        if (px > x0 - r && px < x1 + r && pz > z0 - r && pz < z1 + r) {
+          // en kısa yoldan dışarı it
+          const dl = px - (x0 - r), dr = (x1 + r) - px, db = pz - (z0 - r), df = (z1 + r) - pz, m = Math.min(dl, dr, db, df);
+          if (m === dl) pos.x -= dl; else if (m === dr) pos.x += dr; else if (m === db) pos.z -= db; else pos.z += df;
+          moved = true;
+        }
+      }
+    }
+    if (!moved) break;
+  }
+  return pos;
+}
+
+bulb.castShadow = false; screen.castShadow = false;
+
+// Tıklama için tüm katı nesneler: öndeki nesne arkadakini örter (kapalı çekmecedeki pusula dolabın içinden tutulamaz)
+const solids = [];
+scene.traverse(o => { if (o.isMesh) solids.push(o); });
+function pick() {
+  ray.setFromCamera(ndc, camera);
+  const hit = ray.intersectObjects(solids, false)[0];
+  return hit ? { name: hit.object.userData.item || null, part: hit.object.userData.part || null } : { name: null, part: null };
+}
+
+// İki kemikli ters kinematik: eli verilen dünya noktasına götürür (gövdenin kendi uzayında çözülür).
+const _m4 = new THREE.Matrix4(), _v = new THREE.Vector3();
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+function solveArm(arm, targetWorld) {
+  const T = torso.worldToLocal(targetWorld.clone()), S = arm.sh.position;
+  const d = T.sub(S), reach = d.length(); let D = clamp(reach, .1, L1 + L2 - .002);
+  const dn = d.normalize();
+  const pole = new THREE.Vector3(arm.side * .7, -.5, .45);
+  const p = pole.sub(dn.clone().multiplyScalar(pole.dot(dn))).normalize();
+  const a = Math.acos(clamp((L1 * L1 + D * D - L2 * L2) / (2 * L1 * D), -1, 1));
+  const u = dn.clone().multiplyScalar(Math.cos(a)).add(p.clone().multiplyScalar(Math.sin(a)));
+  const E = u.clone().multiplyScalar(L1), H2 = dn.clone().multiplyScalar(D);
+  const f = H2.sub(E).normalize();
+  let w = f.clone().sub(u.clone().multiplyScalar(f.dot(u)));
+  if (w.lengthSq() < 1e-8) w = p.clone(); w.normalize();
+  const Y = u.clone().negate(), Z = w.clone().negate(), X = new THREE.Vector3().crossVectors(Y, Z);
+  _m4.makeBasis(X, Y, Z);
+  return { q: new THREE.Quaternion().setFromRotationMatrix(_m4), e: Math.acos(clamp(u.dot(f), -1, 1)), reach };
+}
+
+// Uzay tozu
+const dust = (() => {
+  const n = 500, pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { pos[i * 3] = (Math.random() - .5) * 14; pos[i * 3 + 1] = Math.random() * 8 - 3; pos[i * 3 + 2] = (Math.random() - .5) * 14; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const p = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xBFEFF3, size: .025, transparent: true, opacity: .7, depthWrite: false }));
+  scene.add(p); return p;
+})();
+
+// Kahve buharı
+const steam = [];
+const puffTex = canvasTex(64, 64, (ctx) => { const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64); });
+function puff() {
+  for (let i = 0; i < 7; i++) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, transparent: true, opacity: 0, depthWrite: false }));
+    s.position.set((Math.random() - .5) * .03, .1, (Math.random() - .5) * .03); s.scale.setScalar(.04);
+    s.userData = { t: -i * .18, vx: (Math.random() - .5) * .03 }; mg.add(s); steam.push(s);
+  }
+}
+
+// ---------------------------------------------------------------- kamera, boyut
+const camBase = new THREE.Vector3();
+function resize() {
+  const w = innerWidth, h = innerHeight, narrow = w / h < 1;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  const dist = narrow ? 5.0 + 1.9 / Math.max(.45, w / h) : 4.9;   // masa ekranda büyük dursun
+  camera.position.copy(LOOK).add(new THREE.Vector3(.62, .52, .6).normalize().multiplyScalar(dist));
+  camera.lookAt(LOOK);
+  // Masayı yazılardan uzağa kaydır: geniş ekranda sağa, dar ekranda yukarı.
+  if (narrow) camera.setViewOffset(w, h, 0, h * .1, w, h); else camera.setViewOffset(w, h, -w * .14, h * .03, w, h);
+  camera.updateProjectionMatrix();
+  camBase.copy(camera.position);
+}
+addEventListener('resize', resize); resize();
+
+// ---------------------------------------------------------------- imleç, sürükleme, havalanma
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(9, 9);
+const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -DESK_Y);
+const hitP = new THREE.Vector3();
+let pointerIn = false, hoverName = null, H = 0, down = null, mouseXZ = null, px = 0, py = 0, drag = null;
+
+const setNdc = e => { px = e.clientX; py = e.clientY; ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); };
+// imlecin masa yüzeyindeki noktası, masanın kendi (yerel) uzayında
+function deskPoint() {
+  ray.setFromCamera(ndc, camera);
+  desk.updateWorldMatrix(true, false);
+  plane.constant = -(DESK_Y + items.desk.y);
+  if (!ray.ray.intersectPlane(plane, hitP)) return null;
+  return desk.worldToLocal(hitP.clone());
+}
+const angleTo = (cx, cz, p) => Math.atan2(-(p.x - cx), -(p.z - cz));   // yerel −z (kuzey) bu yöne bakarsa açı
+
+// pusulanın merkezi, masanın yerel uzayında (çekmecede de, masada da)
+const _cpw = new THREE.Vector3();
+function cpCenter() { cp.getWorldPosition(_cpw); return desk.worldToLocal(_cpw.clone()); }
+// taşınan pusula imlecin altındaki yüzeyin (masa, çekmece, kitap…) biraz üstünde gezer;
+// imleç boşluğa çıkınca masa yüksekliğinin biraz üstündeki düzlemde kalır
+const carryPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+let cpMeshes = null;
+function carryPoint(out) {
+  ray.setFromCamera(ndc, camera);
+  if (!cpMeshes) { cpMeshes = new Set(); cp.traverse(o => { if (o.isMesh) cpMeshes.add(o); }); }
+  const hit = ray.intersectObjects(solids, false).find(h => !cpMeshes.has(h.object) && h.face && h.face.normal.y > .5);
+  if (hit) return out.copy(hit.point).add(new THREE.Vector3(0, .1, 0));
+  carryPlane.constant = -(DESK_Y + items.desk.y + .12);
+  return ray.ray.intersectPlane(carryPlane, out);
+}
+
+canvas.addEventListener('pointermove', e => {
+  pointerIn = true; setNdc(e);
+  if (!drag) return;
+  if (drag.type === 'carry') { carryPoint(carry.target); return; }
+  const p = deskPoint(); if (!p) return;
+  if (goals[drag.type]) {
+    const g = goals[drag.type]; g.x = clamp(p.x + drag.dx, -g.hx, g.hx); g.z = clamp(p.z + drag.dz, g.zmin ?? -g.hz, g.hz);
+  } else if (drag.type === 'compass') {
+    const c = cpCenter(), a = angleTo(c.x, c.z, p);
+    let d = a - drag.last; d = Math.atan2(Math.sin(d), Math.cos(d)); drag.last = a; drag.yaw += d;
+  }
+});
+canvas.addEventListener('pointerleave', () => { if (!drag) { pointerIn = false; ndc.set(9, 9); setHover(null); } });
+canvas.addEventListener('pointerdown', e => {
+  setNdc(e); pointerIn = true; down = [e.clientX, e.clientY];
+  const { name, part } = pick();
+  const p = deskPoint();
+  if (p && goals[name]) {
+    const it = items[name]; drag = { type: name, dx: it.wx - p.x, dz: it.wz - p.z };
+  } else if (name === 'compass' && cpState === 'lost') {
+    pickUpCompass();   // uzaya süzülürken yakalandı
+  } else if (name === 'compass' && (cpState === 'desk' || cpState === 'drawer')) {
+    if (part === 'handle' && p) { const c = cpCenter(); drag = { type: 'compass', last: angleTo(c.x, c.z, p), yaw: cp.rotation.y }; }
+    else pickUpCompass();
+  }
+  if (drag) { canvas.setPointerCapture(e.pointerId); canvas.style.cursor = 'grabbing'; }
+});
+canvas.addEventListener('pointerup', e => {
+  const moved = down ? Math.hypot(e.clientX - down[0], e.clientY - down[1]) : 99;
+  const wasDrag = drag; drag = null; canvas.style.cursor = hoverName ? 'grab' : '';
+  if (wasDrag) {
+    if (wasDrag.type === 'girl' && moved < 8) act('girl');
+    if (wasDrag.type === 'carry') dropCompass(moved < 8);
+    return;
+  }
+  if (moved > 8) return;
+  const { name } = pick();
+  if (name) act(name);
+  if (e.pointerType !== 'mouse') setTimeout(() => { if (!drag) { pointerIn = false; setHover(null); } }, 1400);
+});
+
+// ---- pusulayı al, taşı, bırak
+function setCompassOpacity(o) {
+  cp.traverse(m => { if (m.isMesh) { m.material.transparent = o < 1; m.material.opacity = o; m.castShadow = o > .5; } });
+}
+const origin = { parent: null, pos: new THREE.Vector3(), rotY: 0, state: 'drawer' };
+function pickUpCompass() {
+  Object.assign(origin, { parent: cp.parent, state: cpState, rotY: cp.rotation.y }); origin.pos.copy(cp.position);
+  cpState = 'held'; items.compass.off = true;
+  scene.attach(cp);
+  carry.target.copy(cp.position).add(new THREE.Vector3(0, .1, 0));   // önce olduğu yerden hafifçe kalkar
+  carry.v.set(0, 0, 0); carry.prev.copy(cp.position);
+  drag = { type: 'carry' };
+}
+function dropCompass(justClicked) {
+  if (justClicked && origin.state === 'lost') {   // süzülürken tıklayıp yakaladın: en yakın masa kenarına iner
+    desk.attach(cp);
+    cp.position.x = clamp(cp.position.x, -DESK_HX + .12, DESK_HX - .12);
+    cp.position.z = clamp(cp.position.z, -DESK_HZ + .12, DESK_HZ - .12);
+    cp.position.y = Math.max(cp.position.y, DESK_Y + .05);
+    Object.assign(fall, { vy: 0, ty: DESK_Y, dest: 'desk' });
+    cpState = 'falling';
+    say('girl', 'Yakaladın! Pusula masaya döndü.', 2600);
+    return;
+  }
+  if (justClicked) {   // yalnızca tıklandı: aldığı yere geri iner
+    origin.parent.attach(cp);
+    Object.assign(fall, { vy: 0, ty: origin.pos.y, dest: origin.state === 'desk' ? 'desk' : 'drawer' });
+    cp.position.x = origin.pos.x; cp.position.z = origin.pos.z;
+    cpState = 'falling';
+    return;
+  }
+  const w = cp.getWorldPosition(new THREE.Vector3());
+  desk.updateWorldMatrix(true, true);
+  const dl = desk.worldToLocal(w.clone());
+  // açık çekmecelerden pusulanın tam üstünde durduğu tabla (üst üste açıksa, yüksekliği en yakın olan)
+  let inDrawer = -1, best = Infinity;
+  drawers.forEach((d, i) => {
+    if (d.open < .15) return;
+    const l = d.g.worldToLocal(w.clone());
+    if (Math.abs(l.x) < .15 && l.z < -.08 && l.z > -d.open - .02) {
+      const dy = Math.abs(l.y - TRAY_Y - .1); if (dy < best) { best = dy; inDrawer = i; }
+    }
+  });
+  if (Math.abs(dl.x) < DESK_HX - .06 && Math.abs(dl.z) < DESK_HZ - .06) {
+    desk.attach(cp); Object.assign(fall, { vy: 0, ty: DESK_Y, dest: 'desk' });
+  } else if (inDrawer >= 0) {
+    drawers[inDrawer].g.attach(cp); cpDrawer = inDrawer; Object.assign(fall, { vy: 0, ty: TRAY_Y, dest: 'drawer' });
+  } else {
+    // masanın dışı: uzay. Fırlatıldığı yöne süzülüp kaybolur (sayfa yenilenene kadar).
+    cpState = 'lost'; lost.t = 0;
+    lost.v.copy(carry.v).multiplyScalar(.45).add(new THREE.Vector3(0, .06, 0));
+    if (lost.v.length() < .12) lost.v.add(w.clone().sub(new THREE.Vector3(0, w.y, 0)).normalize().multiplyScalar(.12));
+    setCompassOpacity(1);
+    return;
+  }
+  cpState = 'falling';
+}
+function updateCompass(dt) {
+  if (cpState === 'held') {
+    // imleci biraz geriden, ağırlıklı izler; hızına göre sallanır
+    carry.v.addScaledVector(carry.target.clone().sub(cp.position).multiplyScalar(60).sub(carry.v.clone().multiplyScalar(12)), dt);
+    cp.position.addScaledVector(carry.v, dt);
+    cp.rotation.x += ((-carry.v.z * .9) - cp.rotation.x) * Math.min(1, dt * 8);
+    cp.rotation.z += ((carry.v.x * .9) - cp.rotation.z) * Math.min(1, dt * 8);
+  } else if (cpState === 'falling') {
+    // düşük yer çekimiyle iner, bir iki küçük sekmeyle oturur
+    fall.vy -= 1.6 * dt; cp.position.y += fall.vy * dt;
+    cp.rotation.x *= 1 - Math.min(1, dt * 6); cp.rotation.z *= 1 - Math.min(1, dt * 6);
+    if (cp.position.y <= fall.ty) {
+      cp.position.y = fall.ty;
+      if (fall.vy < -.2) fall.vy = -fall.vy * .3;
+      else {
+        cp.rotation.x = cp.rotation.z = 0;
+        if (fall.dest === 'desk') {
+          const it = items.compass; Object.assign(it, { wx: cp.position.x, wz: cp.position.z, baseY: DESK_Y, y: 0, v: 0, rx: 0, rz: 0, vrx: 0, vrz: 0, ox: 0, oz: 0, off: false });
+          cpState = 'desk';
+        } else cpState = 'drawer';
+      }
+    }
+  } else if (cpState === 'lost') {
+    lost.t += dt;
+    lost.v.y += .02 * dt;
+    cp.position.addScaledVector(lost.v, dt);
+    cp.rotation.x += dt * .7; cp.rotation.z += dt * .45; cp.rotation.y += dt * .3;
+    // ekranın dışına çıkana kadar sahnede kalır ve yakalanabilir; çıkınca sayfa yenilenene kadar yok olur
+    const sp = cp.getWorldPosition(new THREE.Vector3()).project(camera);
+    if (Math.abs(sp.x) > 1.15 || Math.abs(sp.y) > 1.15 || sp.z > 1 || lost.t > 60) {
+      cp.removeFromParent(); cpState = 'gone';
+      cp.traverse(m => { const i = solids.indexOf(m); if (i >= 0) solids.splice(i, 1); });
+      if (hoverName === 'compass') setHover(null);
+      const b = document.querySelector('[data-item="compass"]'); if (b) { b.disabled = true; b.textContent = 'Pusula (uzayda kayboldu)'; }
+    }
+  }
+}
+
+const DRAGGABLE = new Set(['pad', 'mouse', 'compass', 'girl']);
+function setHover(name) {
+  if (hoverName === name) return;
+  hoverName = name; if (!drag) canvas.style.cursor = name ? (DRAGGABLE.has(name) ? 'grab' : 'pointer') : '';
+}
+
+function updatePointer() {
+  if (!pointerIn) { mouseXZ = null; return; }
+  mouseXZ = deskPoint();
+  if (!drag) setHover(pick().name);
+}
+
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+
+function physics(dt, t) {
+  // H: imleç masanın çevresindeyse 1, uzaktaysa 0 (yavaşça değişir)
+  const over = drag || (mouseXZ && Math.abs(mouseXZ.x) < 1.7 && Math.abs(mouseXZ.z) < 1.4);
+  H += ((over ? 1 : 0) - H) * Math.min(1, dt * (over ? 2.2 : 1.4));
+  const bob = reduce ? .3 : 1;
+
+  // sürüklenen ped: imleci biraz geriden, ağırlıklı izler
+  for (const [name, g] of Object.entries(goals)) {
+    const it = items[name];
+    g.vx += ((g.x - it.wx) * 70 - g.vx * 13) * dt; g.vz += ((g.z - it.wz) * 70 - g.vz * 13) * dt;
+    it.wx = clamp(it.wx + g.vx * dt, -g.hx, g.hx); it.wz = clamp(it.wz + g.vz * dt, g.zmin ?? -g.hz, g.hz);
+  }
+  // sandalye döner: tasarımcı hep klavyeye bakar
+  { const k = items.keyboard, c = items.girl, yaw = clamp(Math.atan2(-(k.wx - c.wx), -(k.wz - c.wz)), -1.3, 1.3);
+    gc.rotation.y += (yaw - gc.rotation.y) * Math.min(1, dt * 4);
+    // bacaklar ve sandalye masa ayağına ya da dolaba girmez; sürüklerken hedef de dışarıda tutulur
+    const g = goals.girl, r1 = resolveChair({ x: c.wx, z: c.wz }, gc.rotation.y), r2 = resolveChair({ x: g.x, z: g.z }, gc.rotation.y);
+    if (r1.x !== c.wx || r1.z !== c.wz) { c.wx = r1.x; c.wz = r1.z; g.vx *= .5; g.vz *= .5; }
+    g.x = r2.x; g.z = clamp(r2.z, g.zmin, g.hz); }
+  // mouse pedin üstüne çıkınca ped kalınlığı kadar yükselir, inince masaya oturur
+  items.mouse.baseY += ((DESK_Y + (mouseOnPad() ? .004 : 0)) - items.mouse.baseY) * Math.min(1, dt * 20);
+  if (drag?.type === 'compass') cp.rotation.y += (drag.yaw - cp.rotation.y) * Math.min(1, dt * 14);
+
+  for (const it of Object.values(items)) {
+    if (it.off) continue;               // masada değil (çekmecede, elde ya da uzayda)
+    let prox = 0;
+    if (mouseXZ && it.name !== 'desk') prox = 1 - smooth(0, .85, Math.hypot(mouseXZ.x - it.wx, mouseXZ.z - it.wz));
+    const held = drag && drag.type === it.name;
+    let target;
+    if (it.name === 'desk') target = H * .3;
+    else if (it.name === 'girl') target = H * (.03 + .04 * prox);   // masaya göre; bacaklar masanın altına çarpmasın diye az
+    else target = held ? 0 : H * (.07 + .34 * prox) * it.lift;
+    target += H * .014 * bob * Math.sin(t * 1.3 + it.phase) * (held ? 0 : 1);
+    // düşük yer çekimi: çıkarken yumuşak ve salınımlı; inerken daha çok sönümlenir ki hedefi aşıp masaya gömülmesin
+    const falling = target < it.y;
+    it.v += ((target - it.y) * 9 - it.v * (falling ? 5.5 : 2.4)) * dt; it.y += it.v * dt;
+    // masa yüzeyi bir zemin: altına inemez, hafifçe sekerek durur
+    if (it.name !== 'desk' && it.y < 0) { it.y = 0; it.v = it.v < -.05 ? -it.v * .2 : 0; }
+    // havadayken eğilir; masaya yaklaştıkça düzleşir, kenarları masaya batmaz
+    const air = it.name === 'desk' ? 1 : clamp(it.y / .06, 0, 1);
+    const tilt = held ? 0 : H * (.15 + .6 * prox) * (it.name === 'desk' ? .1 : .5) * it.tilt;
+    const wob = it.name === 'desk' || held ? 0 : .04 * H * bob * it.tilt;
+    const trx = it.ax * tilt + Math.sin(t * .9 + it.phase) * wob, trz = it.az * tilt + Math.cos(t * .8 + it.phase) * wob;
+    it.vrx += ((trx - it.rx) * 7 - it.vrx * 2.2) * dt; it.rx += it.vrx * dt;
+    it.vrz += ((trz - it.rz) * 7 - it.vrz * 2.2) * dt; it.rz += it.vrz * dt;
+    // imleçten hafifçe uzaklaşır ama dağılmaz
+    let tox = 0, toz = 0;
+    if (mouseXZ && it.push) { const dx = it.wx - mouseXZ.x, dz = it.wz - mouseXZ.z, d = Math.hypot(dx, dz) || 1; tox = dx / d * .03 * prox * H; toz = dz / d * .03 * prox * H; }
+    it.ox += (tox - it.ox) * Math.min(1, dt * 3); it.oz += (toz - it.oz) * Math.min(1, dt * 3);
+    const ts = hoverName === it.name && !DRAGGABLE.has(it.name) ? 1.05 : 1; it.s += (ts - it.s) * Math.min(1, dt * 10);
+    const g = it.group;
+    // sandalye masayla birlikte hareket eder (ikisi ayrı salınıp birbirinin içine girmesin)
+    const follow = it.name === 'girl' ? items.desk.y : 0;
+    g.position.set(it.wx + it.ox, it.baseY + follow + it.y, it.wz + it.oz);
+    g.rotation.x = it.rx * air; g.rotation.z = it.rz * air;
+    g.scale.setScalar(it.s);
+  }
+  updatePad();
+  // çekmeceler: yaylı kızakta kayar, sonunda hafifçe geri teper
+  for (const d of drawers) {
+    d.v += ((d.target - d.open) * 90 - d.v * 14) * dt; d.open = clamp(d.open + d.v * dt, 0, DRAWER_OUT + .01);
+    d.g.position.z = .47 + d.open;
+  }
+  updateCompass(dt);
+}
+
+// ---------------------------------------------------------------- tıklama davranışları
+let needleW = 0, needleV = 0, lastYaw = 0, waveT = -1, wave = 0, turbo = 0, bubbleTimer = 0;
+function say(name, text, ms = 2800) {
+  const it = items[name]; const p = new THREE.Vector3();
+  it.group.getWorldPosition(p); p.y += name === 'girl' ? 1.5 : .32; p.project(camera);
+  bubble.textContent = text;
+  bubble.style.left = (p.x * .5 + .5) * innerWidth + 'px'; bubble.style.top = (-p.y * .5 + .5) * innerHeight + 'px';
+  bubble.classList.add('on'); clearTimeout(bubbleTimer); bubbleTimer = setTimeout(() => bubble.classList.remove('on'), ms);
+}
+function kick(name, v = 1.1) { if (items[name]) items[name].v += v; }
+
+function act(name) {
+  if (name === 'globe') { kick(name); openGlobe(); }
+  else if (name === 'map') { kick(name); openMap(); }
+  else if (name === 'screen') { kick(name); openScreen(); }
+  else if (name.startsWith('drawer')) {
+    const i = +name.slice(6), d = drawers[i]; d.target = d.target > 0 ? 0 : DRAWER_OUT;
+  }
+  else if (name === 'compass') {   // düğmeyle: çekmecedeyse çekmeceyi aç, masadaysa çevir
+    if (cpState === 'drawer' && drawers[cpDrawer].target === 0) act('drawer' + cpDrawer);
+    else if (cpState === 'desk' || cpState === 'drawer') cp.rotation.y += Math.PI / 2;
+  }
+  else if (name === 'keyboard') { kick(name, .6); turbo = 4; say('girl', 'Hızlı mod! Kodlar uçuşuyor.'); }
+  else if (name === 'girl') { if (sip.t >= 0) return; kick(name); waveT = 0; say('girl', 'Merhaba! Siteyi hazırlıyorum, takipte kal.', 3200); }
+  else if (name === 'lamp') { kick(name, .6); lampOn = !lampOn; bulb.material.color.set(lampOn ? '#FFF4D6' : '#6B6558'); }
+  else if (name === 'mug') {   // tasarımcı kupayı alır, bir yudum içer, yerine koyup işine döner
+    if (sip.t >= 0 || waveT >= 0) return;
+    if (arms[1].sh.getWorldPosition(new THREE.Vector3()).distanceTo(mg.getWorldPosition(new THREE.Vector3())) > .66) { puff(); return; }   // kupa uzakta: uzanamaz
+    sip.t = 0; sip.held = false; sip.close = false; sip.wait = 0; puff(); say('girl', 'Bir yudum kahve, sonra devam.', 3000);
+  }
+  else if (name === 'books') kick('books', 2.2);
+}
+document.querySelectorAll('[data-item]').forEach(b => b.addEventListener('click', () => act(b.dataset.item)));
+
+// ---------------------------------------------------------------- açılır pencereler
+const pop = $('#pop'), popTitle = $('#pop-title'), popBody = $('#pop-body');
+let popCleanup = null;
+pop.addEventListener('close', () => { popCleanup?.(); popCleanup = null; popBody.innerHTML = ''; });
+pop.addEventListener('click', e => { if (e.target === pop) pop.close(); });
+function openPop(title, html) { popTitle.textContent = title; popBody.innerHTML = html; pop.showModal(); }
+
+const fmt = (v, pos, neg) => { const a = Math.abs(v), d = Math.floor(a), m = Math.round((a - d) * 60); return `${d}° ${String(m % 60).padStart(2, '0')}′ ${v >= 0 ? pos : neg}`; };
+const km = ll => Math.round(d3.geoDistance(IZMIR, ll) * 6371).toLocaleString('tr-TR');
+const READ = `<div class="read"><div><span>Ülke</span><output data-o="c">—</output></div><div><span>Konum</span><output data-o="p">—</output></div><div><span>İzmir'e uzaklık</span><output data-o="d">Bir yere tıkla</output></div></div>`;
+
+// Döndürülebilir küre: canvas'a çizilir (SVG'den çok daha akıcı). Yalnızca bir şey değişince, karede en fazla bir kez çizer;
+// bırakınca biraz daha döner (atalet). Pencere açıkken arkadaki 3B sahne duraklar.
+const BORDERS = topojson.mesh(world, world.objects.countries, (a, b) => a !== b);
+const GRAT = d3.geoGraticule10();
+const EQUATOR = { type: 'LineString', coordinates: [[-180, 0], [-90, 0], [0, 0], [90, 0], [180, 0]] };
+function openGlobe() {
+  openPop('Dünya küresi', `<div class="pop-map" id="gbox"><canvas role="img" aria-label="Döndürülebilir dünya küresi"></canvas></div>${READ}`);
+  const box = $('#gbox'), cv = box.querySelector('canvas'), ctx = cv.getContext('2d'), W = 600, Hh = 600;
+  cv.style.cssText = 'width:100%;height:100%;display:block;object-fit:contain;cursor:grab;touch-action:none';
+  const base = Math.min(W, Hh) / 2 - 14;
+  const proj = d3.geoOrthographic().scale(base).translate([W / 2, Hh / 2]).rotate([-IZMIR[0], -IZMIR[1] + 12]).clipAngle(90).precision(.4);
+  const path = d3.geoPath(proj, ctx);
+  let target = null, hover = null, auto = !reduce, dirty = true, raf = 0, last = performance.now();
+  let vel = [0, 0], drag = null, hoverEv = null;
+  const o = n => box.parentNode.querySelector(`[data-o="${n}"]`);
+  // tuval: kutunun gerçek boyutu × ekran yoğunluğu; çizim 600×600 mantıksal birimde
+  let scale = 1;
+  const fit = () => { const r = box.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2);
+    const side = Math.max(1, Math.round(Math.min(r.width, r.height) * d)); cv.width = cv.height = side; scale = side / W; dirty = true; };
+  const ro = new ResizeObserver(fit); ro.observe(box); fit();
+  function draw() {
+    ctx.setTransform(scale, 0, 0, scale, 0, 0); ctx.clearRect(0, 0, W, Hh);
+    const R = proj.scale(), cx = W / 2, cy = Hh / 2;
+    const sea = ctx.createRadialGradient(cx - R * .24, cy - R * .36, R * .05, cx, cy, R);
+    sea.addColorStop(0, '#5FA0F2'); sea.addColorStop(1, '#1F55B5');
+    ctx.beginPath(); path({ type: 'Sphere' }); ctx.fillStyle = sea; ctx.fill();
+    ctx.beginPath(); path(GRAT); ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.lineWidth = .7; ctx.stroke();
+    for (const f of countries) { ctx.beginPath(); path(f); ctx.fillStyle = f === hover ? d3.color(f.color).darker(.6) : f.color; ctx.fill(); }
+    ctx.beginPath(); path(BORDERS); ctx.strokeStyle = 'rgba(60,50,50,.5)'; ctx.lineWidth = .5; ctx.stroke();
+    ctx.beginPath(); path(EQUATOR); ctx.strokeStyle = '#1B2A44'; ctx.lineWidth = 1.4; ctx.stroke();
+    if (target) { ctx.beginPath(); path({ type: 'LineString', coordinates: [IZMIR, target] }); ctx.setLineDash([7, 5]); ctx.lineCap = 'round';
+      ctx.strokeStyle = '#D9480F'; ctx.lineWidth = 2.6; ctx.stroke(); ctx.setLineDash([]); }
+    const r = proj.rotate(), c = [-r[0], -r[1]];
+    [{ c: IZMIR, t: 'İzmir', col: '#0F3D42' }].concat(target ? [{ c: target, col: '#D9480F' }] : []).forEach(p => {
+      if (d3.geoDistance(p.c, c) >= Math.PI / 2) return;
+      const [x, y] = proj(p.c);
+      ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2); ctx.fillStyle = p.col; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
+      if (p.t) { ctx.font = '700 13px system-ui,sans-serif'; ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.strokeText(p.t, x + 9, y + 4); ctx.fillStyle = '#0F2224'; ctx.fillText(p.t, x + 9, y + 4); }
+    });
+    const shine = ctx.createRadialGradient(cx - R * .3, cy - R * .44, 0, cx - R * .3, cy - R * .44, R * 1.1);
+    shine.addColorStop(0, 'rgba(255,255,255,.35)'); shine.addColorStop(.6, 'rgba(255,255,255,0)');
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fillStyle = shine; ctx.fill();
+  }
+  // tuval kutuda ortalanmış bir kare (object-fit: contain): imleç o karenin içine göre çevrilir
+  const sq = () => { const r = cv.getBoundingClientRect(), side = Math.min(r.width, r.height); return { x: r.left + (r.width - side) / 2, y: r.top + (r.height - side) / 2, side }; };
+  const pt = e => { const q = sq(); return [(e.clientX - q.x) / q.side * W, (e.clientY - q.y) / q.side * Hh]; };
+  const lonlat = e => { const ll = proj.invert(pt(e)), r = proj.rotate();
+    return ll && d3.geoDistance(ll, [-r[0], -r[1]]) < Math.PI / 2 - .01 ? ll : null; };
+  const rotateBy = (dx, dy) => { const r = proj.rotate(), k = 75 / proj.scale(); proj.rotate([r[0] + dx * k, Math.max(-90, Math.min(90, r[1] - dy * k))]); dirty = true; };
+  function readout(e) {
+    const ll = lonlat(e), c = ll ? countries.find(f => d3.geoContains(f, ll)) : null;
+    if (c !== hover) { hover = c; dirty = true; }
+    if (!target) { o('c').textContent = c ? nameOf(c) : (ll ? 'Okyanus' : '—'); o('p').textContent = ll ? `${fmt(ll[1], 'K', 'G')}, ${fmt(ll[0], 'D', 'B')}` : '—'; }
+  }
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); auto = false; vel = [0, 0];
+    drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now() }; cv.style.cursor = 'grabbing'; });
+  cv.addEventListener('pointermove', e => {
+    if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y, now = performance.now(), dt = Math.max(8, now - drag.t);
+      const s = W / sq().side;
+      rotateBy(dx * s, dy * s); vel = [dx * s / dt * 16, dy * s / dt * 16]; drag.x = e.clientX; drag.y = e.clientY; drag.t = now; }
+    else hoverEv = e;   // fareyle üstünden geçerken: bilgi bir sonraki karede güncellenir
+  });
+  const end = e => {
+    if (!drag) return; const click = Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6, idle = performance.now() - drag.t; drag = null; cv.style.cursor = 'grab';
+    if (idle > 80) vel = [0, 0];   // bırakmadan önce durduysa savrulmaz
+    if (click) { vel = [0, 0]; const ll = lonlat(e); if (ll) { target = ll; const c = countries.find(f => d3.geoContains(f, ll));
+      o('d').textContent = `${km(ll)} km`; o('c').textContent = c ? nameOf(c) : 'Okyanus'; o('p').textContent = `${fmt(ll[1], 'K', 'G')}, ${fmt(ll[0], 'D', 'B')}`; dirty = true; } }
+  };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  cv.addEventListener('pointerleave', () => { if (!drag && hover) { hover = null; dirty = true; } });
+  cv.addEventListener('wheel', e => { e.preventDefault(); proj.scale(Math.max(base * .8, Math.min(base * 4, proj.scale() * (e.deltaY < 0 ? 1.12 : .89)))); dirty = true; }, { passive: false });
+  function tick(now) {
+    const dt = Math.min(50, now - last); last = now;
+    if (auto) { const r = proj.rotate(); proj.rotate([r[0] + .25 * dt / 16, r[1]]); dirty = true; }   // kendi kendine yavaşça döner
+    else if (!drag && (Math.abs(vel[0]) > .02 || Math.abs(vel[1]) > .02)) { rotateBy(vel[0] * dt / 16, vel[1] * dt / 16); const k = Math.pow(.92, dt / 16); vel = [vel[0] * k, vel[1] * k]; }
+    if (hoverEv) { readout(hoverEv); hoverEv = null; }
+    if (dirty) { draw(); dirty = false; }
+    raf = requestAnimationFrame(tick);
+  }
+  raf = requestAnimationFrame(tick);
+  popCleanup = () => { cancelAnimationFrame(raf); ro.disconnect(); };
+}
+
+// Yakın harita için ayrıntılı veri (1:50 milyon) yalnızca pencere ilk açıldığında yüklenir.
+let detail = null;
+async function detailCountries() {
+  if (detail) return detail;
+  const w = await fetch('lib/countries-50m.json').then(r => r.json());
+  const byId = new Map(countries.map(f => [f.id, f.color]));
+  detail = topojson.feature(w, w.objects.countries).features;
+  detail.forEach((f, i) => { f.color = byId.get(f.id) || POLITICAL[i % POLITICAL.length]; });
+  return detail;
+}
+
+async function openMap() {
+  openPop('Türkiye ve komşuları', `<div class="pop-map wide" id="mbox"></div>${READ}`);
+  const countries = await detailCountries();
+  const turkey = countries.find(f => f.id === '792');
+  const box = $('#mbox'), W = 800, Hh = 500;
+  if (!box) return;
+  const svg = d3.select(box).append('svg').attr('viewBox', `0 0 ${W} ${Hh}`).attr('role', 'img').attr('aria-label', 'Türkiye haritası').style('background', '#BFDCE9').style('border-radius', '12px');
+  const proj = d3.geoMercator().fitExtent([[70, 70], [W - 70, Hh - 70]], turkey);
+  const path = d3.geoPath(proj);
+  const g = svg.append('g');
+  g.append('path').attr('d', path(d3.geoGraticule().step([2, 2])())).attr('fill', 'none').attr('stroke', 'rgba(40,80,100,.2)').attr('vector-effect', 'non-scaling-stroke');
+  const cs = g.append('g').selectAll('path').data(countries).join('path').attr('d', path)
+    .attr('fill', d => d === turkey ? '#F2C25B' : d3.interpolateRgb(d.color, '#EDE4CC')(.5)).attr('stroke', '#fff').attr('stroke-width', 1.2).attr('vector-effect', 'non-scaling-stroke');
+  const route = g.append('path').attr('fill', 'none').attr('stroke', '#D9480F').attr('stroke-width', 2.4).attr('stroke-dasharray', '6 5').attr('vector-effect', 'non-scaling-stroke');
+  const iz = proj(IZMIR);
+  const pinI = g.append('g').attr('transform', `translate(${iz})`);
+  pinI.append('circle').attr('r', 6).attr('fill', '#0F3D42').attr('stroke', '#fff').attr('stroke-width', 2);
+  pinI.append('text').attr('x', 9).attr('y', 4).attr('font', '700 13px system-ui').attr('paint-order', 'stroke').attr('stroke', '#fff').attr('stroke-width', 3).text('İzmir');
+  const pinT = g.append('circle').attr('r', 5.5).attr('fill', '#D9480F').attr('stroke', '#fff').attr('stroke-width', 2).style('display', 'none');
+  let kz = 1;
+  const zoom = d3.zoom().scaleExtent([1, 8]).translateExtent([[-200, -200], [W + 200, Hh + 200]]).on('zoom', e => {
+    g.attr('transform', e.transform); kz = e.transform.k;
+    pinI.attr('transform', `translate(${iz}) scale(${1 / kz})`); pinT.attr('r', 5.5 / kz).attr('stroke-width', 2 / kz);
+  });
+  svg.call(zoom);
+  const o = n => box.parentNode.querySelector(`[data-o="${n}"]`);
+  const ll = e => { const r = svg.node().getBoundingClientRect(); const p = [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * Hh];
+    return proj.invert(d3.zoomTransform(svg.node()).invert(p)); };
+  let hover = null;
+  svg.on('pointermove.info', e => {
+    const p = ll(e); const c = countries.find(f => d3.geoContains(f, p)) || null;
+    if (c !== hover) { cs.attr('opacity', d => !c || d === c ? 1 : .75); hover = c; }
+    o('c').textContent = c ? nameOf(c) : 'Deniz'; o('p').textContent = `${fmt(p[1], 'K', 'G')}, ${fmt(p[0], 'D', 'B')}`;
+  });
+  let dn = null;
+  svg.on('pointerdown.info', e => { dn = [e.clientX, e.clientY]; });
+  svg.on('pointerup.info', e => {
+    if (!dn || Math.hypot(e.clientX - dn[0], e.clientY - dn[1]) > 6) return;
+    const p = ll(e); const xy = proj(p);
+    pinT.style('display', null).attr('cx', xy[0]).attr('cy', xy[1]);
+    route.attr('d', path({ type: 'LineString', coordinates: [IZMIR, p] }));
+    const c = countries.find(f => d3.geoContains(f, p));
+    o('d').textContent = `${km(p)} km`; o('c').textContent = c ? nameOf(c) : 'Deniz';
+    o('p').textContent = `${fmt(p[1], 'K', 'G')}, ${fmt(p[0], 'D', 'B')}`;
+  });
+}
+
+function openScreen() {
+  openPop('bakircaycbs.com hazırlanıyor', `<p>Topluluğumuzun sitesi yapım aşamasında.</p>
+    <div class="bar" aria-hidden="true"><i></i></div>
+    <p>Açıldığında haberin olsun istersen bizi takip et ya da yaz.</p>
+    <div class="btns"><a class="btn primary" href="https://www.instagram.com/bakircaycbs/" target="_blank" rel="noopener">Instagram'da takip et</a><a class="btn" href="mailto:bakircaycbs@gmail.com">E-posta gönder</a></div>`);
+  requestAnimationFrame(() => { const i = popBody.querySelector('.bar i'); if (i) i.style.width = '100%'; });
+}
+
+// ---------------------------------------------------------------- döngü
+// Kahve molası: sağ el mouse'tan kupaya uzanır, ağza götürür, bir yudum, yerine koyar, mouse'a döner
+const sip = { t: -1, held: false, close: false, wait: 0, g0: new THREE.Vector3(), off0: new THREE.Vector3() };
+const SIP = { reach: .75, lift: 1.5, drink: 2.5, lower: 3.3, back: 3.9 };
+const ease = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+const SIP_T = new THREE.Vector3(), _g = new THREE.Vector3(), _hm = new THREE.Vector3(), _hw = new THREE.Vector3(), _off = new THREE.Vector3();
+const OFF_MOUTH = new THREE.Vector3(-.055, -.05, -.015);   // kupa ağızdayken elin soluna düşer (el kupanın sağ yanında)
+const clock = new THREE.Clock();
+let screenAcc = 0;
+const waveQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(2.6, 0, .35));
+const KEY_L = new THREE.Vector3(), KEY_R = new THREE.Vector3(), MOUSE_P = new THREE.Vector3(), LAP = new THREE.Vector3();
+const FAR = L1 + L2 + .06;   // bundan uzaktaysa el yetişmez, kucağa iner
+function loop() {
+  const dt = Math.min(clock.getDelta(), 1 / 20), t = clock.elapsedTime;
+  updatePointer();
+  physics(dt, t);
+
+  // kamera imlece hafifçe eşlik eder
+  const tx = pointerIn ? ndc.x : 0, ty = pointerIn ? ndc.y : 0;
+  camera.position.x += (camBase.x + tx * .18 - camera.position.x) * Math.min(1, dt * 2);
+  camera.position.y += (camBase.y + ty * .1 - camera.position.y) * Math.min(1, dt * 2);
+  camera.lookAt(LOOK);
+
+  spinner.rotation.y += dt * (hoverName === 'globe' ? 1.6 : .25);
+
+  // pusula iğnesi: dünyaya göre kuzeyde kalmak ister; gövde dönünce sürtünmeyle biraz sürüklenir, sonra salınarak yerleşir
+  const yaw = cp.rotation.y, dYaw = yaw - lastYaw; lastYaw = yaw;
+  needleV += dYaw / Math.max(dt, 1e-3) * .12 * dt * 10;
+  needleV += (-needleW * 26 - needleV * 3.2) * dt + Math.sin(t * 7) * .4 * H * dt;
+  needleW += needleV * dt;
+  needle.rotation.y = needleW - yaw;
+
+  // yazma
+  turbo = Math.max(0, turbo - dt);
+  if (sip.t < 0) typed += dt * typeSpeed * (turbo > 0 ? 6 : 1);
+  if (typed > TOTAL + 60) typed = 0;
+  screenAcc += dt; if (screenAcc > 1 / 24 && !pop.open) { drawScreen(t); screenAcc = 0; }
+  if (sip.t >= 0) {
+    sip.t += dt;
+    // el kupaya değmeden kupa kalkmaz: el gecikirse uzanma anında kısa bir süre beklenir
+    if (!sip.held && sip.t >= SIP.reach && sip.t < SIP.lower && !sip.close && (sip.wait += dt) < .8) sip.t = SIP.reach - 1e-4;
+  }
+  const typing = typed < TOTAL && sip.t < 0;
+
+  // eller: sol el klavyede, sağ el mouse'ta (ped uzaktaysa klavyeye döner)
+  scene.updateMatrixWorld();
+  const fast = turbo > 0 ? 2.2 : 1;
+  const tap = i => typing ? Math.max(0, Math.sin(t * 15 * fast + i * 2.1)) * .014 : 0;
+  KEY_L.copy(kb.localToWorld(new THREE.Vector3(-.09 + Math.sin(t * 2.3 * fast) * .03, .052 + tap(0), .01)));
+  KEY_R.copy(kb.localToWorld(new THREE.Vector3(.1 + Math.sin(t * 2.7 * fast + 1) * .03, .052 + tap(1), .01)));
+  // yazmaya ara verince el mouse'u hafifçe oynatır (sürüklenirken oynamaz)
+  const idle = !typing && drag?.type !== 'mouse';
+  mouseG.position.x += ((idle ? Math.sin(t * 1.4) * .012 : 0) - mouseG.position.x) * Math.min(1, dt * 6);
+  mouseG.position.z += ((idle ? Math.cos(t * 1.1) * .01 : 0) - mouseG.position.z) * Math.min(1, dt * 6);
+  MOUSE_P.copy(mouseG.localToWorld(new THREE.Vector3(0, .042, .012)));
+  torso.updateWorldMatrix(true, false);
+  if (waveT >= 0) { waveT += dt; if (waveT > 2.4) waveT = -1; }
+  wave += ((waveT >= 0 ? 1 : 0) - wave) * Math.min(1, dt * 6);
+  let deskLean = 0;
+  if (sip.t >= 0) {
+    const p = sip.t;
+    // kupanın kız tarafındaki yanı (kavranan yer); kavradıktan sonra masadaki eski yeri sabit kalır
+    if (sip.held) _g.copy(desk.localToWorld(sip.g0.clone()));
+    else _g.copy(mg.getWorldPosition(_g)).add(new THREE.Vector3(0, .05, .05));
+    _hm.copy(headG.localToWorld(new THREE.Vector3(0, -.045, -.078))).add(new THREE.Vector3(.055, -.05, -.055));
+    if (p < SIP.reach) { SIP_T.lerpVectors(MOUSE_P, _g, ease(p / SIP.reach)); deskLean = ease(p / SIP.reach); }
+    else if (p < SIP.lift) { const u = ease((p - SIP.reach) / (SIP.lift - SIP.reach)); SIP_T.lerpVectors(_g, _hm, u); SIP_T.y += Math.sin(u * Math.PI) * .05; deskLean = 1 - u; }
+    else if (p < SIP.drink) SIP_T.copy(_hm).add(new THREE.Vector3(0, Math.sin((p - SIP.lift) * 6) * .004, 0));
+    else if (p < SIP.lower) { const u = ease((p - SIP.drink) / (SIP.lower - SIP.drink)); SIP_T.lerpVectors(_hm, _g, u); SIP_T.y += Math.sin(u * Math.PI) * .05; deskLean = u; }
+    else if (p < SIP.back) { const u = ease((p - SIP.lower) / (SIP.back - SIP.lower)); SIP_T.lerpVectors(_g, MOUSE_P, u); deskLean = 1 - u; }
+    else { sip.t = -1; SIP_T.copy(MOUSE_P); }
+  }
+  // kupaya uzanırken öne ve sağa eğilir
+  torso.rotation.x += ((-.1 - .5 * deskLean) - torso.rotation.x) * Math.min(1, dt * 8);   // eksi: öne eğilir
+  arms.forEach(arm => {
+    const sipping = arm.side > 0 && sip.t >= 0;
+    let target = arm.side < 0 ? KEY_L : (sipping ? SIP_T : MOUSE_P);
+    let sol = solveArm(arm, target);
+    if (arm.side > 0 && !sipping && (sol.reach > L1 + L2 + .03 || (typing && turbo > 0))) sol = solveArm(arm, KEY_R);   // mouse uzakta: iki elle yaz
+    if (!sipping && sol.reach > FAR) sol = solveArm(arm, girl.localToWorld(LAP.set(arm.side * .09, .17, -.22)));   // masa uzakta: eller kucakta
+    arm.q.slerp(sol.q, Math.min(1, dt * 12)); arm.e += (sol.e - arm.e) * Math.min(1, dt * 12);
+    arm.sh.quaternion.copy(arm.q); arm.el.rotation.set(arm.e, 0, 0);
+    if (arm.side > 0 && wave > .001) {
+      arm.sh.quaternion.slerp(waveQ, wave);
+      arm.el.rotation.x = arm.e * (1 - wave) + (.5 + Math.sin(t * 12) * .45) * wave;
+    }
+  });
+  if (sip.t >= 0) {
+    const arm = arms[1]; arm.sh.updateMatrixWorld(true);
+    arm.el.localToWorld(_hw.set(0, -L2, 0));
+    if (!sip.held && sip.t < SIP.lower) sip.close = _hw.distanceTo(_g) < .035;
+    if (!sip.held && sip.t >= SIP.reach - .001 && sip.t < SIP.lower && (sip.close || sip.wait >= .8)) {      // kavradı
+      sip.g0.copy(desk.worldToLocal(_g.clone()));
+      scene.attach(mg); items.mug.off = true;
+      sip.off0.copy(mg.position).sub(_hw); sip.held = true;
+    }
+    if (sip.held) {
+      const p = sip.t, toMouth = p < SIP.lift ? ease((p - SIP.reach) / (SIP.lift - SIP.reach)) : p < SIP.drink ? 1 : 1 - ease((p - SIP.drink) / (SIP.lower - SIP.drink));
+      _off.lerpVectors(sip.off0, OFF_MOUTH, toMouth);
+      mg.position.copy(_hw).add(_off);
+      // güvenlik: masanın üstündeyken tabanı yüzeyin altına inemez
+      const L = desk.worldToLocal(mg.position.clone());
+      if (Math.abs(L.x) < DESK_HX + .05 && Math.abs(L.z) < DESK_HZ + .05 && L.y < DESK_Y + .002) { L.y = DESK_Y + .002; mg.position.copy(desk.localToWorld(L)); }
+      const tip = p >= SIP.lift && p < SIP.drink ? .65 * ease((p - SIP.lift) / .35) * (1 - ease((p - SIP.drink + .35) / .35)) : 0;
+      mg.rotation.set(.12 * toMouth + tip, mg.rotation.y, 0);
+      if (p >= SIP.lower) {                                       // masaya bıraktı
+        desk.attach(mg); mg.rotation.set(0, mg.rotation.y, 0);
+        Object.assign(items.mug, { y: Math.max(0, mg.position.y - DESK_Y), v: 0, rx: 0, rz: 0, vrx: 0, vrz: 0, off: false });
+        sip.held = false;
+      }
+    }
+  }
+  const drinking = sip.t >= SIP.lift && sip.t < SIP.drink;
+  const hy = Math.sin(t * .7) * .1 * (1 - wave) - 1.0 * wave;
+  // içerken başını biraz sağa (kameraya) çevirir: kupa profilden görünür
+  const sipYaw = sip.t >= SIP.reach && sip.t < SIP.lower ? -.55 : 0;
+  headG.rotation.y += ((sip.t >= 0 ? sipYaw : hy) - headG.rotation.y) * Math.min(1, dt * 4);
+  const hx = drinking ? -.14 : (typing ? Math.sin(t * 2) * .03 + .12 : .05) * (1 - wave);
+  headG.rotation.x += (hx - headG.rotation.x) * Math.min(1, dt * 8);
+  torso.rotation.y += ((-.45 * wave - .16 * deskLean) - torso.rotation.y) * Math.min(1, dt * 5);
+
+  lampLight.intensity += ((lampOn ? 5 : 0) - lampLight.intensity) * Math.min(1, dt * 8);
+
+  for (let i = steam.length - 1; i >= 0; i--) {
+    const s = steam[i]; s.userData.t += dt; const u = s.userData.t;
+    if (u < 0) continue;
+    s.position.y = .1 + u * .12; s.position.x += s.userData.vx * dt; s.scale.setScalar(.04 + u * .06);
+    s.material.opacity = Math.max(0, Math.sin(Math.min(1, u / 1.6) * Math.PI)) * .7;
+    if (u > 1.6) { mg.remove(s); s.material.dispose(); steam.splice(i, 1); }
+  }
+
+  const dp = dust.geometry.attributes.position;
+  if (!reduce) { for (let i = 0; i < dp.count; i++) { let y = dp.getY(i) + dt * (.05 + H * .12); if (y > 5) y = -3; dp.setY(i, y); } dp.needsUpdate = true; }
+  dust.rotation.y += dt * .01;
+
+  if (!pop.open) renderer.render(scene, camera);   // pencere açıkken arka sahne çizilmez: küre akıcı kalır
+  requestAnimationFrame(loop);
+}
+drawScreen(0);
+loop();
+$('#loading').classList.add('done');

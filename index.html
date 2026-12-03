@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Yapım aşamasında · Bakırçay CBS Topluluğu</title>
+<meta name="description" content="İzmir Bakırçay Üniversitesi Coğrafi Bilgi Sistemleri Topluluğu'nun sitesi hazırlanıyor. Bu arada masadaki küreyi çevirin.">
+<meta name="theme-color" content="#0B2326">
+<link rel="icon" href="logo.png">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Organization","name":"İzmir Bakırçay Üniversitesi Coğrafi Bilgi Sistemleri Topluluğu","url":"https://bakircaycbs.com","email":"bakircaycbs@gmail.com","sameAs":["https://www.instagram.com/bakircaycbs/"]}
+</script>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+</head>
+<body>
+  <canvas id="scene" aria-hidden="true"></canvas>
+
+  <header class="hud top">
+    <div class="brand">
+      <img src="logo.png" width="52" height="52" alt="Bakırçay CBS Topluluğu logosu">
+      <div><span>İZMİR BAKIRÇAY ÜNİVERSİTESİ</span><strong>Coğrafi Bilgi Sistemleri Topluluğu</strong></div>
+    </div>
+  </header>
+
+  <section class="hud intro" aria-labelledby="title">
+    <p class="status"><i></i>Yapım aşamasında</p>
+    <h1 id="title">Sitemiz<br>hazırlanıyor.</h1>
+    <!-- Masadaki eşyalar klavyeyle ve ekran okuyucuyla da kullanılabilsin diye; görünmez, Tab ile odaklanınca belirir -->
+    <nav class="items" aria-label="Masadaki eşyalar">
+      <button type="button" data-item="globe">Dünya küresi</button>
+      <button type="button" data-item="map">Türkiye haritası</button>
+      <button type="button" data-item="drawer0">Üst çekmece</button>
+      <button type="button" data-item="drawer1">Orta çekmece</button>
+      <button type="button" data-item="drawer2">Alt çekmece</button>
+      <button type="button" data-item="compass">Pusula</button>
+      <button type="button" data-item="screen">Ekran</button>
+      <button type="button" data-item="keyboard">Klavye</button>
+      <button type="button" data-item="girl">Tasarımcı</button>
+      <button type="button" data-item="lamp">Lamba</button>
+      <button type="button" data-item="mug">Kupa</button>
+      <button type="button" data-item="books">Atlaslar</button>
+    </nav>
+  </section>
+
+  <div class="bubble" id="bubble" aria-live="polite"></div>
+  <div class="loading" id="loading">Yükleniyor…</div>
+
+  <footer class="hud bottom">
+    <span>Bağımsız bir topluluk girişimidir; bir kamu kurumunun resmî sitesi değildir.</span>
+    <span><a href="https://www.instagram.com/bakircaycbs/" target="_blank" rel="noopener">Instagram</a> · <a href="mailto:bakircaycbs@gmail.com">E-posta</a> · Harita verisi: Natural Earth · Three.js, D3</span>
+  </footer>
+
+  <dialog id="pop" aria-labelledby="pop-title">
+    <form method="dialog" class="pop-head">
+      <h2 id="pop-title"></h2>
+      <button class="x" value="close" aria-label="Kapat">✕</button>
+    </form>
+    <div id="pop-body"></div>
+  </dialog>
+
+  <script src="lib/d3.min.js"></script>
+  <script src="lib/topojson-client.min.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

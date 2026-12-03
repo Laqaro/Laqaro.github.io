@@ -1,0 +1,1 @@
+![Önizleme](.github/onizleme.gif)
