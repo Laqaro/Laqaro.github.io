@@ -1638,10 +1638,11 @@ const sip = { t: -1, held: false, close: false, wait: 0, g0: new THREE.Vector3()
 const SIP = { reach: .75, lift: 1.5, drink: 2.5, lower: 3.3, back: 3.9 };
 const ease = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 const SIP_T = new THREE.Vector3(), _g = new THREE.Vector3(), _hm = new THREE.Vector3(), _hw = new THREE.Vector3(), _off = new THREE.Vector3();
-// Kavrama: parmaklar kulpun dikey kolunun içinden geçip onu sarar. Bileğin kupanın kendi uzayındaki yeri (kulp +x yönünde,
-// önkol +z'den gelir). Bilek ekseni: x = kupanın yukarısı, y = kupanın +z'si, z = kupanın +x'i (avuç kupaya bakar).
-const GRIP = new THREE.Vector3(.086, .052, .057);
-const RIM = new THREE.Vector3(-.04, .1, 0);           // dudağa değen kenar (kulbun karşı yanı)
+// Kavrama: avuç kupanın gövdesine dışarıdan yaslanır, parmaklar gövdeyi sarar; kulp önkola (dirseğe) doğru bakar.
+// Bileğin kupanın kendi uzayındaki yeri. Kupa ekseni dünyada: x = YW (dirseğe doğru), y = XW (yukarı), z = −ZW (avucun baktığı yön).
+const GRIP = new THREE.Vector3(.03, .046, -.059);
+const RIM = new THREE.Vector3(-.6 * .045, .1, .8 * .045);   // dudağa değen kenar: parmak uçlarının ötesi, kulptan uzak
+const _ta = new THREE.Vector3(), _tq = new THREE.Quaternion(), _nz = new THREE.Vector3();
 const XW = new THREE.Vector3(), YW = new THREE.Vector3(), ZW = new THREE.Vector3(), _ew = new THREE.Vector3(), _ww = new THREE.Vector3();
 const _wt = new THREE.Vector3(), _mp = new THREE.Vector3(), _mq = new THREE.Quaternion(), _bm = new THREE.Matrix4(), _eq = new THREE.Quaternion(), _wq = new THREE.Quaternion();
 // sağ elin kavrama ekseni: önkolun yatay yönünden, kupa dik (tip: içerken kupanın ağza doğru eğilmesi)
@@ -1649,12 +1650,17 @@ function gripBasis(arm, tip) {
   arm.el.getWorldPosition(_ew); arm.wr.getWorldPosition(_ww);
   YW.subVectors(_ew, _ww); YW.y = 0; if (YW.lengthSq() < 1e-6) YW.set(0, 0, 1); YW.normalize();
   XW.set(0, 1, 0); ZW.crossVectors(XW, YW);
-  if (tip) { const c = Math.cos(tip), n = Math.sin(tip), x0 = XW.clone(); XW.multiplyScalar(c).addScaledVector(ZW, -n); ZW.multiplyScalar(c).addScaledVector(x0, n); }
+  if (tip) {   // kupa dudağa değen kenara doğru eğilir: tüm eksen o yöne döner
+    _ta.copy(YW).multiplyScalar(RIM.x).addScaledVector(ZW, -RIM.z).normalize(); _ta.crossVectors(XW, _ta).normalize();
+    _tq.setFromAxisAngle(_ta, tip); XW.applyQuaternion(_tq); YW.applyQuaternion(_tq); ZW.applyQuaternion(_tq);
+  }
 }
-// kupa uzayındaki nokta → dünya (kavrama ekseniyle; kupa x = ZW, y = XW, z = YW)
-const mugPt = (o, v, out) => out.copy(o).addScaledVector(ZW, v.x).addScaledVector(XW, v.y).addScaledVector(YW, v.z);
+// kupa uzayındaki nokta → dünya (kavrama ekseniyle; kupa x = YW, y = XW, z = −ZW)
+const mugPt = (o, v, out) => out.copy(o).addScaledVector(YW, v.x).addScaledVector(XW, v.y).addScaledVector(ZW, -v.z);
 // ters kinematik avucun ortasını hedefler: bilekten önkol yönünde .03 ileri
 const ikFromWrist = (arm, w, out) => { arm.el.getWorldPosition(_ew); return out.copy(w).addScaledVector(_v.subVectors(w, _ew).normalize(), .03); };
+// gövdeyi saran parmak kıvrımları (işaret → serçe) ve başparmak
+const GRIP_A = [.55, .55, .6, .65], GRIP_B = [.7, .7, .72, .66], GRIP_TH = [.04, .08, .2];
 const sipTip = p => p >= SIP.lift && p < SIP.drink ? .75 * ease((p - SIP.lift) / .35) * (1 - ease((p - SIP.drink + .35) / .35)) : 0;
 const clock = new THREE.Clock();
 let screenAcc = 0;
@@ -1717,10 +1723,10 @@ function loop() {
     // kavranacak bilek noktası: kupa masadayken kulbundan; kavradıktan sonra masadaki eski yeri sabit kalır
     if (sip.held) _g.copy(desk.localToWorld(sip.g0.clone()));
     else {
-      // uzanırken kupa kulbunu ele doğru çevirir (kupanın +z'si omuza bakar)
+      // uzanırken kupa kulbunu omza doğru çevirir (kupanın +x'i omza bakar); el gövdeyi yandan kavrar
       const mb = items.mug.body; mg.getWorldPosition(_mp); arm.sh.getWorldPosition(_v);
       if (mb && !items.mug.off && p < SIP.reach + .3) {
-        const yaw = Math.atan2(_v.x - _mp.x, _v.z - _mp.z), qt = new CANNON.Quaternion().setFromEuler(0, yaw, 0);
+        const yaw = Math.atan2(-(_v.z - _mp.z), _v.x - _mp.x), qt = new CANNON.Quaternion().setFromEuler(0, yaw, 0);
         mb.quaternion.slerp(qt, Math.min(1, dt * 5), mb.quaternion);
       }
       mg.getWorldQuaternion(_mq); _g.copy(GRIP).applyQuaternion(_mq).add(_mp);
@@ -1728,7 +1734,7 @@ function loop() {
     // ağızdaki bilek noktası: kupanın kenarı dudağa değecek yer (bir önceki karenin kavrama ekseniyle)
     gripBasis(arm, sipTip(p));
     _hm.copy(headG.localToWorld(_v.set(0, -.05, -.088))).sub(mugPt(_mp.set(0, 0, 0), RIM.clone().sub(GRIP), _wt));
-    if (p < SIP.reach) { ikFromWrist(arm, _g, _wt); SIP_T.lerpVectors(MOUSE_P, _wt, ease(p / SIP.reach)); deskLean = ease(p / SIP.reach); }
+    if (p < SIP.reach) { ikFromWrist(arm, _g, _wt); SIP_T.lerpVectors(MOUSE_P, _wt, ease(p / SIP.reach)); _v.subVectors(_g, mg.getWorldPosition(_ew)).setY(0).normalize(); SIP_T.addScaledVector(_v, .06 * Math.sin(Math.PI * ease(p / SIP.reach)));   /* el kupaya dışarıdan, kavrayacağı yandan yaklaşır */ deskLean = ease(p / SIP.reach); }
     else if (p < SIP.lift) { const u = ease((p - SIP.reach) / (SIP.lift - SIP.reach)); _wt.lerpVectors(_g, _hm, u); _wt.y += Math.sin(u * Math.PI) * .05; ikFromWrist(arm, _wt, SIP_T); deskLean = 1 - u; }
     else if (p < SIP.drink) { _wt.copy(_hm); _wt.y += Math.sin((p - SIP.lift) * 6) * .003; ikFromWrist(arm, _wt, SIP_T); }
     else if (p < SIP.lower) { const u = ease((p - SIP.drink) / (SIP.lower - SIP.drink)); _wt.lerpVectors(_hm, _g, u); _wt.y += Math.sin(u * Math.PI) * .05; ikFromWrist(arm, _wt, SIP_T); deskLean = u; }
@@ -1782,9 +1788,9 @@ function loop() {
       sip.k = 0; sip.m0p = mg.position.clone(); sip.m0q = mg.quaternion.clone(); sip.held = true;
     }
     if (sip.held) {
-      // kupa elle birlikte gider: kulbun dikey kolu parmakların kıvrımında (kavrarken kısa bir geçişle oturur)
+      // kupa elle birlikte gider: gövdesi avuçla parmakların arasında (kavrarken kısa bir geçişle oturur)
       const p = sip.t; gripBasis(arm, sipTip(p));
-      _mq.setFromRotationMatrix(_bm.makeBasis(ZW, XW, YW));
+      _mq.setFromRotationMatrix(_bm.makeBasis(YW, XW, _nz.copy(ZW).negate()));
       mugPt(_hw, GRIP.clone().negate(), _mp);
       sip.k = Math.min(1, sip.k + dt / .2); const k = ease(sip.k);
       mg.position.lerpVectors(sip.m0p, _mp, k); mg.quaternion.slerpQuaternions(sip.m0q, _mq, k);
@@ -1832,16 +1838,17 @@ function loop() {
   }
   // parmaklar: yazarken sırayla tuşa basar, mouse'u tutarken hafif kıvrık, kupayı tutarken kulbu sarar, el sallarken açık
   arms.forEach((arm, ai) => {
-    const grip = arm.side > 0 && sip.t >= SIP.reach - .25 && sip.t < SIP.lower + .05, open = arm.side > 0 && wave > .4;
+    const grip = arm.side > 0 && (sip.held || sip.close) && sip.t < SIP.lower + .05, open = arm.side > 0 && (wave > .4 || (sip.t >= 0 && sip.t < SIP.reach && !sip.held));   // uzanırken el açık, kupaya değince kapanır
     const k = Math.min(1, dt * 18);
     arm.fingers.forEach((fg, i) => {
       const press = typing && !(arm.side > 0 && !(turbo > 0) && reachM) ? Math.max(0, Math.sin(t * 15 * fast + i * 1.9 + ai * 2.7)) * .5 : 0;
-      const a = grip ? 1.3 : open ? .08 : .38 + press + (arm.side > 0 && !typing ? .22 : 0);
-      const b = grip ? 1.25 : open ? .05 : .32 + press * .6 + (arm.side > 0 && !typing ? .2 : 0);
+      const a = grip ? GRIP_A[i] : open ? .08 : .38 + press + (arm.side > 0 && !typing ? .22 : 0);
+      const b = grip ? GRIP_B[i] : open ? .05 : .32 + press * .6 + (arm.side > 0 && !typing ? .2 : 0);
       fg.rotation.x += (a - fg.rotation.x) * k; fg.userData.f2.rotation.x += (b - fg.userData.f2.rotation.x) * k;
     });
-    arm.th.rotation.x += ((grip ? .75 : open ? .05 : .35) - arm.th.rotation.x) * k;
-    arm.th2.rotation.x += ((grip ? .6 : open ? 0 : .25) - arm.th2.rotation.x) * k;
+    arm.th.rotation.x += ((grip ? GRIP_TH[0] : open ? .05 : .35) - arm.th.rotation.x) * k;
+    arm.th.rotation.z += (arm.side * (grip ? GRIP_TH[2] : .55) - arm.th.rotation.z) * k;   // kavrarken başparmak parmaklara yanaşır
+    arm.th2.rotation.x += ((grip ? GRIP_TH[1] : open ? 0 : .25) - arm.th2.rotation.x) * k;
   });
 
   lampLight.intensity += ((lampOn ? 5 : 0) - lampLight.intensity) * Math.min(1, dt * 8);
