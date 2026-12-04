@@ -322,13 +322,16 @@ tag(kb, 'keyboard');
 const PAD_W = .27, PAD_D = .22;
 const SHEET_OUT = .14;   // kâğıt merkezi masa kenarını bu kadar geçebilir; kenarın dışında bırakılırsa masadan düşer
 const padTex = canvasTex(512, 418, (ctx, w, h) => {
-  ctx.fillStyle = '#123A3F'; ctx.fillRect(0, 0, w, h);
+  // yalnızca kürenin okyanus mavisi ve beyaz ızgarası; ızgara pedin her yerini kaplar
+  const sea = ctx.createLinearGradient(0, 0, 0, h);
+  sea.addColorStop(0, '#2F6FD3'); sea.addColorStop(.5, '#3B82E6'); sea.addColorStop(1, '#2F6FD3');
+  ctx.fillStyle = sea; ctx.fillRect(0, 0, w, h);
   const proj = d3.geoEquirectangular().fitExtent([[24, 40], [w - 24, h - 60]], { type: 'Sphere' });
-  const path = d3.geoPath(proj, ctx);
-  ctx.strokeStyle = 'rgba(79,209,219,.25)'; ctx.lineWidth = 1; ctx.beginPath(); path(d3.geoGraticule10()); ctx.stroke();
-  ctx.fillStyle = 'rgba(79,209,219,.55)'; ctx.beginPath(); for (const f of countries) path(f); ctx.fill();
-  ctx.fillStyle = '#F2C25B'; ctx.beginPath(); path(turkey); ctx.fill();
-  ctx.fillStyle = 'rgba(234,244,244,.85)'; ctx.font = '700 22px system-ui,sans-serif'; ctx.fillText('BAKIRÇAY CBS', 24, h - 22);
+  const [x0, y0] = proj([0, 0]), [x1] = proj([10, 0]), st = x1 - x0;
+  ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = 1.2; ctx.beginPath();
+  for (let x = x0 % st; x <= w; x += st) { ctx.moveTo(x, 0); ctx.lineTo(x, h); }
+  for (let y = y0 % st; y <= h; y += st) { ctx.moveTo(0, y); ctx.lineTo(w, y); }
+  ctx.stroke();
 });
 const padGeo = new THREE.PlaneGeometry(PAD_W, PAD_D, 30, 24); padGeo.rotateX(-Math.PI / 2);
 const pad = item('pad', desk, -.02, DESK_Y + .003, .27, { push: false, tilt: 0, lift: .35 });
