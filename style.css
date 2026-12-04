@@ -90,9 +90,9 @@ a{color:inherit}
 .btn:hover{transform:translateY(-1px)}
 
 @media (max-width: 720px){
-  /* telefonda Safari üstteki saat şeridini ve alttaki çubuğu sayfanın düz rengiyle (#0B2326) boyar:
-     gradyanın üst ve alt kenarı da bu renge erir, şeritler ayrı bir pay gibi değil sahnenin devamı gibi görünür */
-  html,body{background:linear-gradient(#0B2326,rgba(11,35,38,0) 16%,rgba(11,35,38,0) 78%,#0B2326),radial-gradient(ellipse 80% 70% at 62% 42%,#1D5157 0%,#0F3237 45%,#081B1E 100%) #0B2326}
+  /* telefonda Safari üstteki saat şeridini ve alttaki çubuğu kendi tonuyla boyar (iPhone'da ölçülen: #112225):
+     gradyanın üst ve alt kenarı bu renge erir, şeritler ayrı bir pay gibi değil sahnenin devamı gibi görünür */
+  html,body{background:linear-gradient(#112225,rgba(17,34,37,0) 18%,rgba(17,34,37,0) 76%,#112225),radial-gradient(ellipse 80% 70% at 62% 42%,#1D5157 0%,#0F3237 45%,#081B1E 100%) #0B2326}
   .top{padding:calc(14px + var(--st)) calc(16px + var(--sr)) 14px calc(16px + var(--sl))}
   .brand{gap:10px;min-width:0}
   .brand img{width:56px;height:56px;flex:none}
