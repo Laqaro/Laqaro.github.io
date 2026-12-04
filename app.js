@@ -288,9 +288,10 @@ const drawers = [.575, .36, .145].map((y, i) => {
   const g = new THREE.Group(); g.position.set(.8, y, .47); desk.add(g);
   mesh(rbox(.44, .195, .022, .008), cabM, g, [0, 0, .011]);
   mesh(rbox(.02, .02, .17, .008), legM, g, [0, 0, .032], [0, Math.PI / 2, 0]);
-  mesh(new THREE.BoxGeometry(.4, .012, .86), trayM, g, [0, -.08, -.43]);
-  [-1, 1].forEach(s => mesh(new THREE.BoxGeometry(.012, .14, .86), trayM, g, [s * .194, -.02, -.43]));
-  mesh(new THREE.BoxGeometry(.4, .14, .012), trayM, g, [0, -.02, -.855]);
+  // kutu açılma mesafesi kadar derin: tam açıkken arka bariyer dolabın ağzında görünür (iç, dolabın ön yüzüne dayanmaz)
+  mesh(new THREE.BoxGeometry(.4, .012, .35), trayM, g, [0, -.08, -.175]);
+  [-1, 1].forEach(s => mesh(new THREE.BoxGeometry(.012, .14, .35), trayM, g, [s * .194, -.02, -.175]));
+  mesh(rbox(.4, .14, .016, .006), cabM, g, [0, -.02, -.342]);
   tag(g, 'drawer' + i);
   return { g, open: 0, target: 0, v: 0 };
 });
@@ -988,7 +989,7 @@ function deskPhysics(dt, t) {
 }
 // ---- eşyaları çekmeceye koy / çıkar: açık bir çekmecenin üstünde bırakılan eşya tablaya iner (sığmayan küçülür),
 // çekmeceyle birlikte kapanır; çekmeceden tutup çekilince eski boyuna büyüyerek çıkar
-const TRAY_HW = .185, TRAY_FRONT = -.025, TRAY_BACK = -.835, TRAY_H = .12;
+const TRAY_HW = .185, TRAY_FRONT = -.025, TRAY_BACK = -.33, TRAY_H = .12;
 function drawerUnder(x, z) {                     // masa uzayındaki noktanın altındaki açık çekmece (üst üste açıksa en üstteki)
   for (let i = 0; i < drawers.length; i++) {
     const d = drawers[i];
@@ -999,7 +1000,7 @@ function drawerUnder(x, z) {                     // masa uzayındaki noktanın a
 function storeItem(it, di) {
   const d = drawers[di], D = it.dim, swap = D.w > TRAY_HW * 2 && D.d < D.w;
   const w = swap ? D.d : D.w, dep = swap ? D.w : D.d;
-  const sc = Math.min(1, TRAY_H / D.h, TRAY_HW * 2 / w, .5 / dep), hd = dep * sc / 2, hw = w * sc / 2;
+  const sc = Math.min(1, TRAY_H / D.h, TRAY_HW * 2 / w, .3 / dep), hd = dep * sc / 2, hw = w * sc / 2;
   // bırakılan noktaya en yakın boş yer: öndekiyle çakışırsa arkaya kayar
   const occ = (d.items ||= []).map(o => [o.z - o.hd, o.z + o.hd]);
   if (cpState === 'drawer' && cpDrawer === di) occ.push([cp.position.z - .085, cp.position.z + .085]);
