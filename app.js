@@ -1878,16 +1878,16 @@ const BTNS = `<div class="btns"><a class="btn primary" href="${IG}" target="_bla
 
 // Biz kimiz? Yalnızca topluluğun kendi metinlerindeki bilgiler (kuruluş 2023, öğrencilerin kurduğu topluluk)
 const ABOUT = [
-  ['600', '#12383C', "İzmir Bakırçay Üniversitesi öğrencilerinin 2023'te kurduğu bir coğrafi bilgi sistemleri topluluğuyuz. Haritayı birlikte öğreniyor, birlikte üretiyoruz."],
-  ['400', '#2E4649', "Toplantılarda bir araya geliyor, harita challenge'larına katılıyor, birlikte projeler yürütüyoruz."],
-  ['800', '#D0533F', 'Bölümün fark etmez; haritaya merakın yeter.'],
-  ['400', '#2E4649', 'Sitemiz açılana kadar bizi sosyal medyadan takip edebilir, bize e-posta yazabilirsin.'],
+  ['600', '#12383C', "İzmir Bakırçay Üniversitesi öğrencilerinin 2023'te kurduğu Coğrafi Bilgi Sistemleri Topluluğuyuz. Harita yapmayı birlikte öğreniyor, birlikte üretiyoruz."],
+  ['400', '#2E4649', "Toplantılarda bir araya geliyor, harita yarışmalarına katılıyor, birlikte projeler yürütüyoruz."],
+  ['800', '#D0533F', 'Bölümün fark etmez, haritaya merakın yeter.'],
+  ['400', '#2E4649', 'Sitemiz tamamlanana kadar bizi sosyal medyadan takip edebilir, bize e-posta gönderebilirsin.'],
 ];
 const PANELS = {
   globe: ['Dünya küresi', `<p class="insp-tip">Sürükleyip çevir. Bir yere dokun: İzmir'e uzaklığını gör.</p>${READ}`],
   map: ['Türkiye ve komşuları', `<p class="insp-tip">Haritada bir yere dokun: İzmir'den uzaklığını gör.</p>${READ}`],
   note: ['Biz kimiz?', `<p class="sr-only">${ABOUT.map(a => a[2]).join(' ')}</p><p class="insp-tip">Kâğıda dokun: çevir.</p>${BTNS}`],
-  screen: ['bakircaycbs.com hazırlanıyor', `<p>Topluluğumuzun sitesi yapım aşamasında.</p><div class="bar" aria-hidden="true"><i></i></div><p>Açıldığında haberin olsun istersen bizi takip et ya da yaz.</p>${BTNS}`],
+  screen: ['bakircaycbs.com hazırlanıyor', `<p>Topluluğumuzun sitesi yapım aşamasında.</p><div class="bar" aria-hidden="true"><i></i></div><p>Açıldığında haberin olsun istiyorsan bizi takip et ya da bize yaz.</p>${BTNS}`],
 };
 const INSPECT = new Set(Object.keys(PANELS));
 
