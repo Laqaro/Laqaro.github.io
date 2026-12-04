@@ -473,12 +473,10 @@ mesh(new THREE.CircleGeometry(.043, 32), mat('#1A0E07', .92), mg, [0, .085, 0], 
 mesh(new THREE.TorusGeometry(.028, .008, 10, 24, Math.PI * 1.2), mugM, mg, [.045, .052, 0], [0, 0, -Math.PI * .6]);
 tag(mg, 'mug');
 
-// Atlas kitapları (arka sol köşe)
+// Atlas kitabı (arka sol köşe): tek, kalın bir atlas
 const bk = item('books', desk, -.93, DESK_Y, -.3);
-[['#2F5D8A', .02, 0], ['#B4473A', -.06, .048], ['#E2A93B', .09, .096]].forEach(([c, r, y]) => {
-  const b = mesh(rbox(.26, .048, .19, .006), mat(c, .7), bk, [0, y + .024, 0], [0, r, 0]);
-  mesh(new THREE.BoxGeometry(.25, .036, .185), mat('#F3EAD3', .8), b, [.008, 0, 0]);
-});
+{ const b = mesh(rbox(.26, .06, .19, .006), mat('#2F5D8A', .7), bk, [0, .03, 0], [0, .02, 0]);
+  mesh(new THREE.BoxGeometry(.25, .046, .185), mat('#F3EAD3', .8), b, [.008, 0, 0]); }
 tag(bk, 'books');
 
 // Masa lambası (ön sol köşe; ekranın önünden klavyeye bakar)
@@ -695,7 +693,7 @@ const BODY = {
   mouse: [.1, .012, [[new CANNON.Box(V3(.03, .012, .048)), [0, .012, 0]]]],
   globe: [1.2, .1, [[cyl(.105, .028, 20), [0, .014, 0]], [cyl(.03, .12, 10), [0, .088, 0]], [new CANNON.Sphere(R), [tiltG.position.x, tiltG.position.y, 0]]]],
   mug: [.35, .045, [[cyl(.045, .1, 18), [0, .05, 0]], [new CANNON.Box(V3(.012, .03, .008)), [.07, .052, 0]]]],
-  books: [1.6, .07, [[new CANNON.Box(V3(.13, .024, .095)), [0, .024, 0], [0, .02, 0]], [new CANNON.Box(V3(.13, .024, .095)), [0, .072, 0], [0, -.06, 0]], [new CANNON.Box(V3(.13, .024, .095)), [0, .12, 0], [0, .09, 0]]]],
+  books: [.8, .03, [[new CANNON.Box(V3(.13, .03, .095)), [0, .03, 0], [0, .02, 0]]]],
   lamp: [1.3, .05, [[cyl(.085, .022, 20), [0, .011, 0]], ...lampArm, [new CANNON.Sphere(.06), L_HEAD.toArray()]]],
 };
 const physItems = [];
@@ -1307,6 +1305,7 @@ function addLine(text, z, line) {
 }
 // satırlar derinlikte dizilir: arkadaki kamera açısından yukarıda görünür
 const LINE_GAP = 2.2;
+let lineGap = LINE_GAP;   // telefonda daha sık (layoutTitle ayarlar)
 const line2W = addLine('aşamasında', 0, 2);
 const line1W = addLine('Yapım', -LINE_GAP, 1);
 // yazı canlı: birkaç saniyede bir harfler soldan sağa sırayla küçük bir zıplama yapar (dalga). Zıplama fiziğin kendisiyle:
@@ -1326,13 +1325,19 @@ const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), titleRay = ne
 const lineOff = [0, 0, 0];
 function titleBox() {     // başlığın titleG içindeki kapsayıcı köşeleri
   const x0 = Math.min(0, lineOff[1]) - .1, x1 = Math.max(line2W, line1W + lineOff[1]) + .1;
-  const z0 = -LINE_GAP - TDEPTH, z1 = TDEPTH / 2 + .05, out = [];
+  const z0 = -lineGap - TDEPTH, z1 = TDEPTH / 2 + .05, out = [];
   for (const x of [x0, x1]) for (const z of [z0, z1]) for (const y of [0, 1]) out.push(new THREE.Vector3(x, y, z));
   return out;
 }
+const TITLE_GAP_N = 1.45, TITLE_TILT_N = -.24;   // telefon: satır aralığı (harf boyu cinsinden) ve dikleşme açısı
 function layoutTitle() {
   const w = innerWidth, h = innerHeight, narrow = w < 720;
-  const R = narrow ? { l: 16, r: w - 16, t: h * .6, b: h - 104 } : { l: Math.max(64, w * .036), r: w * .47, t: h * .4, b: h - 50 };   // işaretli alan: sol alttan ekranın ortasına kadar
+  // telefonda: satırlar birbirine yakın, harfler kameraya doğru biraz dik; yazı alttaki bilgi satırının üstünde biter
+  const foot = document.querySelector('.bottom')?.getBoundingClientRect().top || h - 104;
+  const R = narrow ? { l: 22, r: w - 22, t: h * .6, b: Math.min(h - 104, foot - 18) } : { l: Math.max(64, w * .036), r: w * .47, t: h * .4, b: h - 50 };   // işaretli alan: sol alttan ekranın ortasına kadar
+  lineGap = narrow ? TITLE_GAP_N : LINE_GAP;
+  const tilt = narrow ? TITLE_TILT_N : 0, ct = Math.cos(tilt), st = Math.sin(tilt);
+  for (const p of pieces) if (p.line === 1) p.hz = -lineGap;
   camera.updateMatrixWorld();
   const sp = p => { const q = p.clone().project(camera); return [(q.x + 1) / 2 * w, (1 - q.y) / 2 * h]; };
   const L = (x, y, z) => sp(titleG.localToWorld(new THREE.Vector3(x, y, z)));
@@ -1353,22 +1358,23 @@ function layoutTitle() {
     // ekranda: satır başları aynı hizada, harflerin dikleri dik (kamera aşağı baktığı için kenarda yatık görünürler)
     for (let j = 0; j < 3; j++) {
       const ppx = L(1, 0, 0)[0] - L(0, 0, 0)[0], x2 = L(0, 0, 0)[0];
-      lineOff[1] += (x2 - L(lineOff[1], 0, -LINE_GAP)[0]) / ppx;
+      lineOff[1] += (x2 - L(lineOff[1], 0, -lineGap)[0]) / ppx;
     }
     for (const p of pieces) p.hx = p.hx0 + lineOff[p.line];
     let bx0 = 1e9, bx1 = -1e9, by0 = 1e9, by1 = -1e9;
     for (const p of pieces) for (const c of [[-1, 0, 1], [-1, 1, 1], [1, 0, 1], [1, 1, -1], [-1, 1, -1]]) {
-      const [x, y] = L(p.hx + c[0] * p.hw, c[1] * p.top, p.hz + c[2] * p.ht); bx0 = Math.min(bx0, x); bx1 = Math.max(bx1, x); by0 = Math.min(by0, y); by1 = Math.max(by1, y); }
+      const dy = c[1] * p.top, dz = c[2] * p.ht;   // dikleştirilmiş harfin köşesi
+      const [x, y] = L(p.hx + c[0] * p.hw, dy * ct - dz * st, p.hz + dy * st + dz * ct); bx0 = Math.min(bx0, x); bx1 = Math.max(bx1, x); by0 = Math.min(by0, y); by1 = Math.max(by1, y); }
     const f = Math.min((R.r - R.l) / (bx1 - bx0), (R.b - R.t) / (by1 - by0));
     if (k < 7) sc *= clamp(f, .6, 1.6);
     const a = sp(P), Q = at(a[0] + (R.l - bx0) * (k < 7 ? f : 1), a[1] + (R.b - by1) * (k < 7 ? f : 1));
     if (Q) P = Q;
   }
   titleG.position.set(P.x, 0, P.z); titleG.updateMatrixWorld(true);
-  { const c = [line2W / 2, 0, -LINE_GAP / 2], a = L(...c), u = L(c[0], 1, c[2]), r = L(c[0] + 1, 0, c[2]);
+  { const c = [line2W / 2, 0, -lineGap / 2], a = L(...c), u = L(c[0], 1, c[2]), r = L(c[0] + 1, 0, c[2]);
     const k = -(u[0] - a[0]) / (r[0] - a[0]); const M = new THREE.Matrix4().set(1, k * .5, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
     // telefonda kamera yukarıdan bakar, harfler basık görünür: tabanlarından kameraya doğru biraz dikleşirler
-    const tilt = narrow ? -.32 : 0, _t = new THREE.Matrix4();
+    const _t = new THREE.Matrix4();
     for (const p of pieces) {
       p.shear.matrix.copy(M);
       if (tilt) p.shear.matrix.multiply(_t.makeTranslation(0, -p.top / 2, 0)).multiply(_t.makeRotationX(tilt)).multiply(_t.makeTranslation(0, p.top / 2, 0));
