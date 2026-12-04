@@ -288,10 +288,10 @@ const drawers = [.575, .36, .145].map((y, i) => {
   const g = new THREE.Group(); g.position.set(.8, y, .47); desk.add(g);
   mesh(rbox(.44, .195, .022, .008), cabM, g, [0, 0, .011]);
   mesh(rbox(.02, .02, .17, .008), legM, g, [0, 0, .032], [0, Math.PI / 2, 0]);
-  // kutu açılma mesafesi kadar derin: tam açıkken arka bariyer dolabın ağzında görünür (iç, dolabın ön yüzüne dayanmaz)
+  // kutu açılma mesafesi kadar derin: tam açıkken arkası, ön yüz kadar yüksek, tam bir duvardır
   mesh(new THREE.BoxGeometry(.4, .012, .35), trayM, g, [0, -.08, -.175]);
-  [-1, 1].forEach(s => mesh(new THREE.BoxGeometry(.012, .14, .35), trayM, g, [s * .194, -.02, -.175]));
-  mesh(rbox(.4, .14, .016, .006), cabM, g, [0, -.02, -.342]);
+  [-1, 1].forEach(s => mesh(new THREE.BoxGeometry(.012, .1775, .35), trayM, g, [s * .194, .00875, -.175]));   // dört kenar da aynı yükseklikte duvar
+  mesh(rbox(.4, .195, .016, .006), cabM, g, [0, 0, -.342]);
   tag(g, 'drawer' + i);
   return { g, open: 0, target: 0, v: 0 };
 });
@@ -352,7 +352,7 @@ const goals = {
 };
 function mouseOnPad() {
   const p = items.pad, m = items.mouse;
-  return Math.abs(m.wx - p.wx) < PAD_W / 2 && Math.abs(m.wz - p.wz) < PAD_D / 2;
+  return p.mode !== 'drawer' && Math.abs(m.wx - p.wx) < PAD_W / 2 && Math.abs(m.wz - p.wz) < PAD_D / 2;
 }
 
 // Kâğıtlar (ped, harita, not): her köşesi masa kenarını geçince yuvarlanarak aşağı sarkar (yarıçap r, sonra düşey iner).
@@ -677,8 +677,8 @@ const onFurniture = new Set();
 function readContacts() {
   onFurniture.clear();
   for (const c of dphys.contacts) {
-    if (c.bi === deskBody || c.bi === cabBody) onFurniture.add(c.bj);
-    else if (c.bj === deskBody || c.bj === cabBody) onFurniture.add(c.bi);
+    if (c.bi === deskBody || c.bi === cabBody || c.bi.isDrawer) onFurniture.add(c.bj);
+    else if (c.bj === deskBody || c.bj === cabBody || c.bj.isDrawer) onFurniture.add(c.bi);
   }
 }
 // lamba kolunun eklem yerleri (lambanın kendi uzayında)
@@ -729,6 +729,14 @@ items.map.kbody = kin(new CANNON.Box(V3(.2, .002, .14)), V3(0, .001, 0));
 items.compass.kbody = kin(cyl(.078, .03, 16), V3(0, .015, 0));
 items.note.kbody = kin(new CANNON.Box(V3(.095, .002, .122)), V3(0, .001, 0));
 for (const n of ['pad', 'map', 'compass', 'note']) { const b = items[n].kbody, g = items[n].group; b.position.set(g.position.x, g.position.y, g.position.z); }
+// çekmeceler katıdır: taban ve dört duvar (ön, arka, iki yan) eşyaları tutar, hiçbiri içinden geçemez
+for (const d of drawers) {
+  const b = kin(new CANNON.Box(V3(.2, .006, .175)), V3(0, -.08, -.175));
+  [-1, 1].forEach(s => b.addShape(new CANNON.Box(V3(.006, .08875, .175)), V3(s * .194, .00875, -.175)));
+  b.addShape(new CANNON.Box(V3(.22, .0975, .011)), V3(0, 0, .011));
+  b.addShape(new CANNON.Box(V3(.2, .0975, .008)), V3(0, 0, -.342));
+  b.isDrawer = true; b.position.set(d.g.position.x, d.g.position.y, d.g.position.z); d.body = b;
+}
 
 const clampV = v => clamp(v, -3.5, 3.5);
 // cismi dik tutan açısal hız: yalnızca kendi ekseni etrafındaki dönüşü (yönünü) korur
@@ -857,7 +865,7 @@ function supportOf(it) {
   }
   let best = null;
   for (const n of SHEETS) {
-    const sh = items[n]; if (sh.fly) continue;
+    const sh = items[n]; if (sh.fly || sh.mode === 'drawer') continue;
     const dx = r.p.x - sh.wx, dz = r.p.z - sh.wz, ry = sh.group.rotation.y, c = Math.cos(ry), sn = Math.sin(ry);
     const lx = dx * c - dz * sn, lz = dx * sn + dz * c;
     if (Math.abs(lx) < sh.hw + rad && Math.abs(lz) < sh.hd + rad && (!best || sh.y > best.lift)) best = { lift: sh.y };
@@ -871,9 +879,10 @@ function deskPhysics(dt, t) {
   if (drag?.pending && performance.now() - drag.t0 > HOLD_MS) drag.pending = false;   // basılı tutuldu: taşıma başlar
   for (const n of SHEETS) {
     const it = items[n];
-    if (it.fly) { it.kbody.position.set(0, -50, 0); it.kbody.velocity.setZero(); }   // uzaydaki kâğıt masadakilere çarpmaz
+    if (it.fly || it.mode === 'drawer') { it.kbody.position.set(0, -50, 0); it.kbody.velocity.setZero(); }   // uzaydaki ya da çekmecedeki kâğıt masadakilere çarpmaz
     else syncKin(it.kbody, it.group, dt);
   }
+  for (const d of drawers) syncKin(d.body, d.g, dt);
   if (cpState === 'desk') syncKin(items.compass.kbody, cp, dt);
   else { items.compass.kbody.position.set(0, -50, 0); items.compass.kbody.velocity.setZero(); }
   for (const it of physItems) {
@@ -950,6 +959,10 @@ function deskPhysics(dt, t) {
     // masanın dışında (uzayda): yer çekimi azalır, yavaşça dönerek masadan uzaklaşır; ekrandan çıkınca hızla yerine süzülür
     // masaya hâlâ değiyorsa (kenardan devriliyor, kayıyor) gerçek fizik sürer; masayla teması kesilip kenarın dışına
     // (ya da altına) geçince uzay başlar
+    if (!held && !it.floating && !it.rising && it.mode === 'phys') {
+      const di = drawerUnder(b.position.x, b.position.z);
+      if (di >= 0 && b.position.y < drawers[di].g.position.y + .16 + it.com && storeItem(it, di)) continue;
+    }
     const clear = !held && !it.floating && !it.rising && !onFurniture.has(b) &&
       (Math.abs(b.position.x) > DESK_HX || Math.abs(b.position.z) > DESK_HZ || b.position.y < DESK_Y - .06);
     if (clear) {
@@ -1025,6 +1038,35 @@ function takeOut(it) {
   desk.attach(it.group); bodyFromGroup(it);
   const b = it.body; b.type = CANNON.Body.DYNAMIC; b.collisionResponse = false; b.velocity.setZero(); b.angularVelocity.setZero(); b.wakeUp();
   Object.assign(it, { mode: 'phys', rising: true, floating: false, tipT: 0 });
+}
+// kâğıtlar (ped, harita, not): çekmecenin tabanına düz yatar, sığmazsa küçülür; üst üste konabilir
+const TRAY_W = TRAY_HW * 2, TRAY_D = TRAY_FRONT - TRAY_BACK;
+function storeSheet(it, di) {
+  const d = drawers[di], g = it.group, fit = (a, b) => Math.min(1, TRAY_W / (2 * a), TRAY_D / (2 * b));
+  const s0 = fit(it.hw, it.hd), s1 = fit(it.hd, it.hw), turn = s1 > s0, sc = Math.max(s0, s1);
+  const ex = (turn ? it.hd : it.hw) * sc, ez = (turn ? it.hw : it.hd) * sc;
+  d.sheets ||= [];
+  const x = clamp(goals[it.name].x - d.g.position.x, -TRAY_HW + ex, TRAY_HW - ex);
+  const z = clamp(goals[it.name].z - d.g.position.z, TRAY_BACK + ez, TRAY_FRONT - ez);
+  d.sheets.push(it); d.g.attach(g);
+  Object.assign(it, { mode: 'drawer', drawer: di, low: 0, toss: false, bendK: 0, y: 0, v: 0, rx: 0, rz: 0, vrx: 0, vrz: 0, ox: 0, oz: 0, catchFrom: null,
+    st: { t: 0, p0: g.position.clone(), q0: g.quaternion.clone(), s0: g.scale.x,
+      p1: new THREE.Vector3(x, TRAY_Y + .002 + .004 * (d.sheets.length - 1), z), q1: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, turn ? Math.PI / 2 : 0, 0)), s1: sc } });
+}
+// çekmeceden tutulan kâğıt: çekmecenin yüksekliğinde (alçakta) elde kalır, imleç masaya gelince masaya çıkar
+function takeOutSheet(it) {
+  const d = drawers[it.drawer], g = it.group; d.sheets = d.sheets.filter(o => o !== it);
+  desk.attach(g);
+  const e = new THREE.Euler().setFromQuaternion(g.quaternion, 'YXZ'); g.rotation.set(0, e.y, 0);
+  const low = Math.min(-.05, g.position.y - it.baseY);
+  Object.assign(it, { mode: undefined, drawer: -1, st: null, low, y: low, v: 0, s: g.scale.x, bendK: 0, wx: g.position.x, wz: g.position.z });
+  keepOut(it); Object.assign(goals[it.name], { x: it.wx, z: it.wz, vx: 0, vz: 0 });
+}
+function animSheetIn(it, dt) {   // çekmeceye konan kâğıt tabana süzülür
+  const st = it.st, g = it.group; if (!st || st.t >= 1) return;
+  st.t = Math.min(1, st.t + dt / .45); const e = ease(st.t);
+  g.position.lerpVectors(st.p0, st.p1, e); g.position.y += Math.sin(Math.PI * e) * .04;
+  g.quaternion.slerpQuaternions(st.q0, st.q1, e); g.scale.setScalar(st.s0 + (st.s1 - st.s0) * e);
 }
 function bumpItem(it, v) {
   const b = it.body; if (!b || it.mode !== 'phys' || it.off) return false;
@@ -1453,18 +1495,24 @@ canvas.addEventListener('pointermove', e => {
   if (!drag) return;
   if (drag.pending && down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 12) drag.pending = false;
   if (drag.type === 'carry') { carryPoint(carry.target); return; }
+  if (drag.sheetIn) { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 10) return; drag.sheetIn = false; takeOutSheet(items[drag.type]); }
+  if (SHEETS.includes(drag.type)) {   // kâğıt açık çekmecenin üstüne geldi: kenarda bükülmez, düz olarak çekmecenin ağzına iner
+    const sp = drag.sp = drawerPoint(), it = items[drag.type];
+    if (sp && !it.low) { it.low = drawers[sp.i].g.position.y + TRAY_Y + .03 - it.baseY; it.bendK = 0; }
+  }
   const p = deskPoint(drag.type === 'girl' ? 0 : items[drag.type]?.low ? DESK_Y + items[drag.type].y : DESK_Y); if (!p) return;
   if (drag.type === 'girl') {   // tutulan nokta yavaşça sandalyenin zemindeki merkezine kayar: imleç nereye giderse sandalye oraya varır
     const now = performance.now(), k = Math.exp(-(now - (drag.t ?? now)) / 450); drag.t = now; drag.dx *= k; drag.dz *= k;
   }
   const dp = drag.target && items[drag.type]?.body ? drawerPoint() : null;
-  drag.lowY = dp ? drawers[dp.i].g.position.y + .07 + items[drag.type].com : null;   // çekmecenin ağzına iner
+  drag.lowY = dp ? drawers[dp.i].g.position.y + .12 + items[drag.type].com : null;   // çekmecenin ağzına iner
   if (dp) drag.target.set(dp.p.x, 0, dp.p.z);
   else if (drag.target) {
     drag.target.set(clamp(p.x + drag.dx, -DESK_HX - .9, DESK_HX + .9), 0, clamp(p.z + drag.dz, -DESK_HZ - .9, DESK_HZ + .9));   // masanın dışına da taşınabilir: orada bırakılan uzayda süzülür
   } else if (goals[drag.type]) {
     const g = goals[drag.type], lo = items[drag.type].low ? .9 : 0;   // alçakta tutulan kâğıt masanın dışında da gezer
     g.x = clamp(p.x + drag.dx, -(lo ? DESK_HX + lo : g.hx), lo ? DESK_HX + lo : g.hx); g.z = clamp(p.z + drag.dz, lo ? -DESK_HZ - lo : g.zmin ?? -g.hz, lo ? DESK_HZ + lo : g.hz);
+    if (drag.sp) { g.x = drag.sp.p.x; g.z = drag.sp.p.z; }   // çekmecenin üstünde: imlecin altındaki tabla noktası
   } else if (drag.type === 'compass') {
     const c = cpCenter(), a = angleTo(c.x, c.z, p);
     let d = a - drag.last; d = Math.atan2(Math.sin(d), Math.cos(d)); drag.last = a; drag.yaw += d;
@@ -1515,7 +1563,9 @@ canvas.addEventListener('pointerdown', e => {
   const p = deskPoint();
   // havada yakala: uzayda süzülen ya da yerine dönen eşya tutulunca hemen ele gelir
   const caught = name && catchInAir(items[name]);
-  if (items[name]?.mode === 'drawer') {          // çekmecedeki eşya: tutulup çıkarılır
+  if (items[name]?.mode === 'drawer' && SHEETS.includes(name)) {   // çekmecedeki kâğıt: sürüklenince çıkar, tıklanınca yakından bakılır
+    drag = { type: name, dx: 0, dz: 0, sheetIn: true };
+  } else if (items[name]?.mode === 'drawer') {          // çekmecedeki eşya: tutulup çıkarılır
     const it = items[name]; takeOut(it); const b = it.body;
     drag = { type: name, dx: 0, dz: 0, target: new THREE.Vector3(b.position.x, 0, b.position.z), fromDrawer: true };
   } else if (p && items[name]?.body && items[name].mode === 'phys' && !items[name].off) {   // katı cisim: yakalanır, taşınır, fırlatılır
@@ -1546,6 +1596,11 @@ canvas.addEventListener('pointerup', e => {
       if (di >= 0) say('girl', 'Bu çekmecede yer kalmadı.', 2200);
       if (it.rising) { it.rising = false; b.collisionResponse = true; startReturn(it, it.home.p, it.home.q); return; }   // çekmeceden çıkmadan bırakıldı: yerine uçar
       if (wasDrag.fromDrawer) return;
+    }
+    if (wasDrag.sheetIn) { act(wasDrag.type); return; }   // çekmecedeki kâğıda yalnızca tıklandı
+    if (SHEETS.includes(wasDrag.type) && moved >= 8) {     // açık çekmecenin üstünde bırakılan kâğıt çekmeceye konur
+      const gl = goals[wasDrag.type], di = wasDrag.sp ? wasDrag.sp.i : drawerUnder(gl.x, gl.z);
+      if (di >= 0) { storeSheet(items[wasDrag.type], di); return; }
     }
     if (items[wasDrag.type]?.low) { dropLow(items[wasDrag.type]); return; }
     if (SHEETS.includes(wasDrag.type)) { const g = goals[wasDrag.type]; items[wasDrag.type].toss = Math.abs(g.x) > DESK_HX || Math.abs(g.z) > DESK_HZ; }
@@ -1623,8 +1678,8 @@ function updateCompass(dt) {
     cp.rotation.x += ((-carry.v.z * .9) - cp.rotation.x) * Math.min(1, dt * 8);
     cp.rotation.z += ((carry.v.x * .9) - cp.rotation.z) * Math.min(1, dt * 8);
   } else if (cpState === 'falling') {
-    // düşük yer çekimiyle iner, bir iki küçük sekmeyle oturur
-    fall.vy -= 1.6 * dt; cp.position.y += fall.vy * dt;
+    // diğer eşyalarla aynı yer çekimiyle iner, bir iki küçük sekmeyle oturur
+    fall.vy -= 9.81 * dt; cp.position.y += fall.vy * dt;
     cp.rotation.x *= 1 - Math.min(1, dt * 6); cp.rotation.z *= 1 - Math.min(1, dt * 6);
     if (cp.position.y <= fall.ty) {
       cp.position.y = fall.ty;
@@ -1639,7 +1694,7 @@ function updateCompass(dt) {
     }
   } else if (cpState === 'lost') {
     lost.t += dt;
-    lost.v.y += .02 * dt;
+    lost.v.y -= G_SPACE * dt;   // uzayda diğer eşyalarla aynı (azalmış) yer çekimi
     cp.position.addScaledVector(lost.v, dt);
     cp.rotation.x += dt * .7; cp.rotation.z += dt * .45; cp.rotation.y += dt * .3;
     // ekranın dışına çıkana kadar sahnede kalır ve yakalanabilir; çıkınca hızla süzülerek masaya döner
@@ -1681,7 +1736,7 @@ function physics(dt, t) {
   // sürüklenen ped: imleci biraz geriden, ağırlıklı izler
   for (const [name, g] of Object.entries(goals)) {
     const it = items[name];
-    if (it.fly) continue;
+    if (it.fly || it.mode === 'drawer') continue;
     g.vx += ((g.x - it.wx) * 70 - g.vx * 13) * dt; g.vz += ((g.z - it.wz) * 70 - g.vz * 13) * dt;
     const lo = it.low ? .9 : 0;
     it.wx = clamp(it.wx + g.vx * dt, -(lo ? DESK_HX + lo : g.hx), lo ? DESK_HX + lo : g.hx); it.wz = clamp(it.wz + g.vz * dt, lo ? -DESK_HZ - lo : g.zmin ?? -g.hz, lo ? DESK_HZ + lo : g.hz);
@@ -1697,10 +1752,15 @@ function physics(dt, t) {
   if (drag?.type === 'compass') cp.rotation.y += (drag.yaw - cp.rotation.y) * Math.min(1, dt * 14);
 
   for (const it of Object.values(items)) {
+    if (it.mode === 'drawer' && !it.body) { animSheetIn(it, dt); continue; }   // çekmecedeki kâğıt
     if (it.off || it.body) continue;    // masada değil (çekmecede, elde ya da uzayda) ya da katı cisim (deskPhysics)
     if (it.fly) { flySheet(it, dt, t); continue; }   // masadan atılan kâğıt uzayda
     // kenarın dışında bırakılan kâğıt, merkezi kenarı geçince masadan kayıp uzaya süzülür
     if (it.low && drag?.type !== it.name) { dropLow(it); flySheet(it, dt, t); continue; }   // elden kaçtıysa düşmeye devam
+    if (SHEETS.includes(it.name) && drag?.type !== it.name) {   // dolabın üstündeki ön kenardan sarkmaz (çekmecelere girer): masaya geri kayar
+      const ex = sheetExt(it, 'x'), ez = sheetExt(it, 'z');
+      if (Math.abs(it.wx - .8) < .23 + ex && it.wz + ez > DESK_HZ - .005) { const gl = goals[it.name]; gl.z = Math.min(gl.z, DESK_HZ - ez - .01); it.toss = false; }
+    }
     if (it.toss && drag?.type !== it.name && (Math.abs(it.wx) > DESK_HX || Math.abs(it.wz) > DESK_HZ)) { it.toss = false; launchSheet(it); flySheet(it, dt, t); continue; }
     let prox = 0;
     if (mouseXZ && it.name !== 'desk') prox = 1 - smooth(0, PROX_R, Math.hypot(mouseXZ.x - it.wx, mouseXZ.z - it.wz));
