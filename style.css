@@ -38,6 +38,23 @@ a{color:inherit}
 
 .bottom{left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 20px;padding:12px 28px;font-size:12.5px;color:var(--muted)}
 
+/* ilk ziyaret ipucu ve yeniden açan "?" düğmesi */
+.hint{position:fixed;z-index:4;left:50%;top:50%;width:min(440px,calc(100vw - 32px));padding:22px 24px 20px;border-radius:18px;background:#fff;color:var(--pop-ink);box-shadow:0 24px 70px rgba(0,0,0,.45);opacity:0;transform:translate(-50%,calc(-50% + 14px)) scale(.97);transition:opacity .25s,transform .3s cubic-bezier(.2,1.3,.4,1)}
+.hint.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.hint h2{margin:0 0 6px;font-size:22px}
+.hint p{margin:0 0 18px;color:var(--pop-muted)}
+.hint-x{position:absolute;top:12px;right:12px;width:36px;height:36px;border-radius:10px;border:1px solid var(--pop-line);background:#fff;font-size:14px;cursor:pointer}
+.hint-btns{display:flex;flex-wrap:wrap;gap:8px}
+.hint-go,.hint-about{min-height:44px;padding:0 18px;border-radius:10px;font-family:inherit;font-weight:700;font-size:15px;cursor:pointer;transition:transform .12s}
+.hint-go{border:0;background:#1F7F86;color:#fff}
+.hint-about{border:1px solid var(--pop-line);background:#fff;color:var(--pop-ink)}
+.hint-go:hover,.hint-about:hover{transform:translateY(-1px)}
+.hint-go:active,.hint-about:active{transform:translateY(0) scale(.98)}
+.help{position:fixed;z-index:3;right:28px;bottom:52px;width:46px;height:46px;border-radius:50%;border:1px solid var(--line);background:rgba(11,35,38,.65);backdrop-filter:blur(8px);color:var(--ink);font-family:inherit;font-weight:800;font-size:20px;cursor:pointer;transition:transform .15s,border-color .15s}
+.help:hover,.help:focus-visible{border-color:var(--accent);transform:translateY(-2px);outline:none}
+.about{display:flex;gap:18px;align-items:flex-start;margin-bottom:14px}
+.about img{flex:none;border-radius:50%;background:#fff;border:1px solid var(--pop-line)}
+#pop-body .about .lead{color:var(--pop-ink);font-weight:600;font-size:17px}
 .tip{position:fixed;z-index:3;pointer-events:none;padding:6px 11px;border-radius:8px;background:#fff;color:#0F2224;font-size:13px;font-weight:700;white-space:nowrap;opacity:0;transform:translate(14px,14px);transition:opacity .15s}
 .tip.on{opacity:1}
 .tip small{display:block;font-weight:500;color:#55696C}
@@ -74,17 +91,24 @@ dialog[open]{animation:popin .35s cubic-bezier(.2,1.3,.4,1)}
 
 @media (max-width: 720px){
   .top{padding:14px 16px}
-  .brand{gap:12px}
-  .brand img{width:72px;height:72px}
-  .brand strong{font-size:15px}
-  .brand span{font-size:10px}
-  .top{flex-wrap:wrap;align-items:flex-start}
-  .social{align-items:flex-start;width:100%}
-  .social p{font-size:12.5px}
-  .soc{min-height:42px;padding:0 14px 0 10px;font-size:14.5px}
+  .brand{gap:10px;min-width:0}
+  .brand img{width:56px;height:56px;flex:none}
+  .brand strong{font-size:13.5px}
+  .brand span{font-size:9px}
+  /* telefonda sosyal medya: logonun yanında yalnızca simge, sahnenin üstüne inmez */
+  .top{flex-wrap:nowrap;align-items:center;gap:10px}
+  .social{flex:none}
+  .social p{display:none}
+  .social div{gap:8px}
+  .soc{width:44px;min-height:44px;padding:0;justify-content:center;gap:0;font-size:0;border-radius:12px}
+  .soc svg{width:24px;height:24px}
   .intro{left:16px;right:16px;bottom:74px;max-width:none}
   .bottom{padding:10px 16px;font-size:11.5px}
   .read{grid-template-columns:1fr 1fr}
+
+  .help{right:16px;top:90px;bottom:auto;width:44px;height:44px;font-size:18px}   /* telefonda sosyal medya simgelerinin altında: başlığın üstüne binmez */
+  .about{flex-direction:column}
+  .about img{width:64px;height:64px}
   .read div:last-child{grid-column:1/-1;border-left:0;border-top:1px solid var(--pop-line)}
 }
-@media (prefers-reduced-motion: reduce){ dialog[open]{animation:none} .soc{transition:none} }
+@media (prefers-reduced-motion: reduce){ dialog[open]{animation:none} .soc,.hint{transition:none} }

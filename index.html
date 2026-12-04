@@ -35,6 +35,7 @@
     <h1 id="title">Yapım aşamasında</h1>
     <!-- Masadaki eşyalar klavyeyle ve ekran okuyucuyla da kullanılabilsin diye; görünmez, Tab ile odaklanınca belirir -->
     <nav class="items" aria-label="Masadaki eşyalar">
+      <button type="button" data-item="note">Biz kimiz?</button>
       <button type="button" data-item="globe">Dünya küresi</button>
       <button type="button" data-item="map">Türkiye haritası</button>
       <button type="button" data-item="drawer0">Üst çekmece</button>
@@ -51,6 +52,15 @@
   </section>
 
   <div class="bubble" id="bubble" aria-live="polite"></div>
+
+  <!-- ilk ziyarette beliren ipucu: masadaki eşyaların kurcalanabildiğini anlatır -->
+  <section class="hint" id="hint" role="dialog" aria-labelledby="hint-title" hidden>
+    <button class="hint-x" type="button" data-close aria-label="Kapat">✕</button>
+    <h2 id="hint-title">Masayı kurcala!</h2>
+    <p>Sitemiz hazırlanırken masamız senin. Her şeye dokunabilirsin.</p>
+    <div class="hint-btns"><button type="button" class="hint-go" data-close>Keşfetmeye başla</button><button type="button" class="hint-about" data-about>Biz kimiz?</button></div>
+  </section>
+  <button class="help" id="help" type="button" aria-controls="hint" aria-expanded="false" aria-label="Nasıl kurcalanır?">?</button>
   <div class="loading" id="loading">Yükleniyor…</div>
 
   <footer class="hud bottom">

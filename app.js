@@ -214,7 +214,10 @@ function drawScreen(t) {
 // ---------------------------------------------------------------- sahne
 const canvas = $('#scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+// telefon/tablet: dokunmatik ya da dar ekran → fizik, gölge ve çözünürlük daha hafif
+const LOW = matchMedia('(pointer: coarse)').matches || innerWidth < 720;
+const quality = { pr: Math.min(devicePixelRatio, LOW ? 1.5 : 2), slow: 0, n: 0 };
+renderer.setPixelRatio(quality.pr);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 const scene = new THREE.Scene();
@@ -224,7 +227,7 @@ const LOOK = new THREE.Vector3(-0.05, 0.78, 0.1);
 scene.add(new THREE.HemisphereLight(0xE4F6FF, 0x22474C, 1.1));
 const sun = new THREE.DirectionalLight(0xFFF0DD, 2.4);
 sun.position.set(2.5, 5, 3); sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -2.4, right: 2.4, top: 2.4, bottom: -2.4, near: 1, far: 12 });
+sun.shadow.mapSize.setScalar(LOW ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -2.4, right: 2.4, top: 2.4, bottom: -2.4, near: 1, far: 12 });
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
 scene.add(sun);
 const rim = new THREE.DirectionalLight(0x7FE3EC, 1.2); rim.position.set(-3, 2.5, -3); scene.add(rim);
@@ -366,6 +369,30 @@ mp.rotation.y = -.2;
 const paper = mat('#F3EAD3', .9);
 mesh(new THREE.BoxGeometry(.4, .003, .28), [paper, paper, mat('#FFFFFF', .85, 0, { map: mapTex }), paper, paper, paper], mp, [0, .0015, 0]);
 tag(mp, 'map');
+
+// "Biz kimiz?" notu: masanın sağ önünde, haritanın yanında bir kâğıt; tıklanınca topluluğu tanıtır
+const noteTex = canvasTex(560, 720, (ctx, w, h) => {
+  ctx.fillStyle = '#FBF7EC'; ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = 'rgba(31,127,134,.2)'; ctx.lineWidth = 3;                      // defter çizgileri
+  for (let y = 120; y < h - 30; y += 64) { ctx.beginPath(); ctx.moveTo(30, y); ctx.lineTo(w - 30, y); ctx.stroke(); }
+  ctx.strokeStyle = 'rgba(208,83,63,.4)'; ctx.beginPath(); ctx.moveTo(62, 0); ctx.lineTo(62, h); ctx.stroke();   // kenar çizgisi
+  ctx.fillStyle = '#12383C'; ctx.textAlign = 'center';
+  ctx.font = '900 150px system-ui, "Segoe UI", Roboto, Arial, sans-serif'; ctx.fillText('Biz', w / 2 + 14, 250);
+  ctx.font = '900 128px system-ui, "Segoe UI", Roboto, Arial, sans-serif'; ctx.fillText('kimiz?', w / 2 + 14, 400);
+  // "tıkla" ve sağında fare imleci (klasik ok imleç: siyah gövde, beyaz kenar)
+  ctx.font = '800 84px system-ui, "Segoe UI", Roboto, Arial, sans-serif'; const tw = ctx.measureText('tıkla').width, cw = 64, gap = 24;
+  const x0 = w / 2 + 14 - (tw + gap + cw) / 2;
+  ctx.textAlign = 'left'; ctx.fillStyle = '#D0533F'; ctx.fillText('tıkla', x0, 610);
+  const P = [[0, 0], [0, 17], [4, 13], [7, 20], [9.4, 19], [6.4, 12.2], [12, 12.2]], k = 5.3, cx = x0 + tw + gap, cy = 548;
+  ctx.beginPath(); P.forEach(([px, py], i) => ctx[i ? 'lineTo' : 'moveTo'](cx + px * k, cy + py * k)); ctx.closePath();
+  ctx.lineJoin = 'round'; ctx.lineWidth = 9; ctx.strokeStyle = '#FFFFFF'; ctx.stroke();
+  ctx.fillStyle = '#12383C'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#12383C'; ctx.stroke();
+});
+const nt = item('note', desk, .85, DESK_Y, .29);
+nt.rotation.y = .45;   // yazı kameradan düz okunsun
+const noteM = mat('#FBF7EC', .95);
+mesh(new THREE.BoxGeometry(.19, .003, .245), [noteM, noteM, mat('#FFFFFF', .9, 0, { map: noteTex }), noteM, noteM, noteM], nt, [0, .0015, 0]);
+tag(nt, 'note');
 
 // Pusula: üst çekmecede başlar. Gövdesinden tutulup taşınır, kuzeydeki tutamaktan tutulup çevrilir;
 // iğne hep kuzeyi (−z) gösterir. Masanın ya da açık çekmecenin dışına bırakılırsa uzayda süzülüp kaybolur.
@@ -550,6 +577,7 @@ tag(gc, 'girl');
 // Sandalye sürüklenir: masanın önünde serbest, masanın altına giremez (zmin); bırakınca kayarak durur
 goals.girl = { x: items.girl.wx, z: items.girl.wz, vx: 0, vz: 0, hx: 1.35, hz: 1.3, zmin: DESK_HZ + .1 };
 goals.map = { x: items.map.wx, z: items.map.wz, vx: 0, vz: 0, hx: DESK_HX - .2, hz: DESK_HZ - .14 };
+goals.note = { x: items.note.wx, z: items.note.wz, vx: 0, vz: 0, hx: DESK_HX - .09, hz: DESK_HZ - .12 };
 // Sandalye ve bacaklar masa ayaklarına ve çekmeceli dolaba girmesin: engeller masanın XZ düzleminde kutular
 // [x0, x1, z0, z1]; dolabın önü açık çekmeceler kadar uzar. Örnek noktalar sandalyenin kendi uzayında [x, z, yarıçap].
 const CHAIR_PTS = [[0, 0, .22], [-.085, -.36, .06], [.085, -.36, .06], [-.088, -.47, .055], [.088, -.47, .055], [-.088, -.53, .03], [.088, -.53, .03], [-.08, -.2, .065], [.08, -.2, .065]];
@@ -639,7 +667,8 @@ const kin = (shape, off) => { const b = new CANNON.Body({ type: CANNON.Body.KINE
 items.pad.kbody = kin(new CANNON.Box(V3(PAD_W / 2, .002, PAD_D / 2)), V3(0, 0, 0));
 items.map.kbody = kin(new CANNON.Box(V3(.2, .002, .14)), V3(0, .001, 0));
 items.compass.kbody = kin(cyl(.078, .03, 16), V3(0, .015, 0));
-for (const n of ['pad', 'map', 'compass']) { const b = items[n].kbody, g = items[n].group; b.position.set(g.position.x, g.position.y, g.position.z); }
+items.note.kbody = kin(new CANNON.Box(V3(.095, .002, .122)), V3(0, .001, 0));
+for (const n of ['pad', 'map', 'compass', 'note']) { const b = items[n].kbody, g = items[n].group; b.position.set(g.position.x, g.position.y, g.position.z); }
 
 const clampV = v => clamp(v, -3.5, 3.5);
 // cismi dik tutan açısal hız: yalnızca kendi ekseni etrafındaki dönüşü (yönünü) korur
@@ -662,7 +691,7 @@ function syncKin(b, g, dt) {
 function deskPhysics(dt, t) {
   if (dt <= 0) return;
   if (drag?.pending && performance.now() - drag.t0 > HOLD_MS) drag.pending = false;   // basılı tutuldu: taşıma başlar
-  syncKin(items.pad.kbody, items.pad.group, dt); syncKin(items.map.kbody, items.map.group, dt);
+  syncKin(items.pad.kbody, items.pad.group, dt); syncKin(items.map.kbody, items.map.group, dt); syncKin(items.note.kbody, items.note.group, dt);
   if (cpState === 'desk') syncKin(items.compass.kbody, cp, dt);
   else { items.compass.kbody.position.set(0, -50, 0); items.compass.kbody.velocity.setZero(); }
   for (const it of physItems) {
@@ -977,7 +1006,7 @@ const pieces = [];
 // fizik dünyası titleG'nin kendi uzayındadır (1 = yazı boyu); yer çekimi ölçeğe göre ayarlanır (gerçek 9,81 m/s²)
 const phys = new CANNON.World({ allowSleep: true });
 phys.broadphase = new CANNON.SAPBroadphase(phys);
-phys.solver.iterations = 12;
+phys.solver.iterations = LOW ? 8 : 12;
 phys.defaultContactMaterial.friction = .45; phys.defaultContactMaterial.restitution = .12;
 phys.addBody(new CANNON.Body({ mass: 0, shape: new CANNON.Plane(), quaternion: new CANNON.Quaternion().setFromEuler(-Math.PI / 2, 0, 0) }));
 const chairBody = new CANNON.Body({ type: CANNON.Body.KINEMATIC });
@@ -1031,6 +1060,11 @@ const titleWave = { t: 2, n: 0, every: 4.5, h: .32 };
 pieces.slice().sort((a, b) => a.line - b.line || a.hx0 - b.hx0).forEach((p, k) => { p.wd = k * .085; p.wn = 0; });
 // gölge yakalayıcı: zemin görünmez, yalnızca harflerin (ve sandalyenin) gölgesi düşer
 const titleFloor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ opacity: .32 }));
+titleFloor.material.onBeforeCompile = sh => {   // zeminin kenarı görünmesin: gölge kenarlara doğru söner
+  sh.vertexShader = 'varying vec2 vFP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvFP = position.xy;');
+  sh.fragmentShader = 'varying vec2 vFP;\n' + sh.fragmentShader.replace('#include <fog_fragment>',
+    'gl_FragColor.a *= (1.0 - smoothstep(.38, .5, abs(vFP.x))) * (1.0 - smoothstep(.38, .5, abs(vFP.y)));\n#include <fog_fragment>');
+};
 titleFloor.rotation.x = -Math.PI / 2; titleFloor.receiveShadow = true; titleFloor.position.y = .001; titleG.add(titleFloor);
 
 const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), titleRay = new THREE.Raycaster();
@@ -1084,15 +1118,19 @@ function layoutTitle() {
   for (const p of pieces) placeHome(p);
   // sandalye cismi parçalı: beş ayağın her biri (kol + tekerlek) ayrı, ortada mil ve oturak; cisim sandalyeyle birlikte döner
   buildChairShapes(sc);
-  // gölge zemini ve güneşin gölge alanı başlığı kapsar
-  const bx = titleBox(); titleFloor.scale.set(bx[4].x - bx[0].x + 3, bx[2].z - bx[0].z + 3, 1);
-  titleFloor.position.set((bx[0].x + bx[4].x) / 2, .001, (bx[0].z + bx[2].z) / 2);
-  const lc = new THREE.Object3D(); lc.position.copy(sun.position); lc.lookAt(sun.target.position); lc.updateMatrixWorld();
-  let ext = 2.4; for (const c of bx) { const q = lc.worldToLocal(titleG.localToWorld(c.clone())); ext = Math.max(ext, Math.abs(q.x) + .3, Math.abs(q.y) + .3); }
-  Object.assign(sun.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext, far: 16 }); sun.shadow.camera.updateProjectionMatrix();
   // sandalye başlığa kadar (ve biraz ötesine) gidebilsin
+  const bx = titleBox();
   const g = goals.girl; g.hx = 1.35; g.hz = 1.3;
   for (const c of bx) { const q = titleG.localToWorld(c.clone()); g.hx = Math.max(g.hx, Math.abs(q.x) + .35); g.hz = Math.max(g.hz, q.z + .35); }
+  // gölge zemini başlığı ve sandalyenin gidebildiği her yeri kapsar, kenarlarda yumuşakça söner; güneşin gölge alanı da öyle
+  const cs = [...bx], pad = .8;
+  for (const x of [-g.hx - pad, g.hx + pad]) for (const z of [g.zmin - pad, g.hz + pad]) cs.push(titleG.worldToLocal(new THREE.Vector3(x, 0, z)));
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+  for (const c of cs) { x0 = Math.min(x0, c.x); x1 = Math.max(x1, c.x); z0 = Math.min(z0, c.z); z1 = Math.max(z1, c.z); }
+  titleFloor.scale.set(x1 - x0, z1 - z0, 1); titleFloor.position.set((x0 + x1) / 2, .001, (z0 + z1) / 2);
+  const lc = new THREE.Object3D(); lc.position.copy(sun.position); lc.lookAt(sun.target.position); lc.updateMatrixWorld();
+  let ext = 2.4; for (const c of cs) { const q = lc.worldToLocal(titleG.localToWorld(c.clone())); ext = Math.max(ext, Math.abs(q.x) + .3, Math.abs(q.y) + .3); }
+  Object.assign(sun.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext, far: 20 }); sun.shadow.camera.updateProjectionMatrix();
 }
 addEventListener('resize', layoutTitle); layoutTitle();
 
@@ -1118,7 +1156,7 @@ function updateTitle(dt) {
     cb.angularVelocity.set(0, dy / dt, 0);                       // dönerken ayaklar da harfleri iter
   }
   chairPrev = { yaw };
-  if (dt > 0) phys.step(1 / 240, dt, 12);
+  if (dt > 0) { if (LOW) phys.step(1 / 120, dt, 4); else phys.step(1 / 240, dt, 12); }
   if ((titleWave.t += dt) > titleWave.every) { titleWave.t = 0; titleWave.n++; }
   cb.position.y = 0; cb.quaternion.setFromEuler(0, yaw, 0);
   const cr = cb.cr || 1;
@@ -1357,7 +1395,7 @@ function updateCompass(dt) {
   }
 }
 
-const DRAGGABLE = new Set(['pad', 'mouse', 'compass', 'girl', 'keyboard', 'screen', 'globe', 'map', 'mug', 'books', 'lamp']);
+const DRAGGABLE = new Set(['pad', 'mouse', 'compass', 'girl', 'keyboard', 'screen', 'globe', 'map', 'mug', 'books', 'lamp', 'note']);
 function setHover(name) {
   if (hoverName === name) return;
   hoverName = name; if (!drag) canvas.style.cursor = name ? (DRAGGABLE.has(name) ? 'grab' : 'pointer') : '';
@@ -1470,6 +1508,7 @@ function act(name) {
   if (items[name]?.mode === 'drawer') return;   // çekmecedeki eşya tıklanınca bir şey yapmaz
   if (name === 'globe') { kick(name); openGlobe(); }
   else if (name === 'map') { kick(name); openMap(); }
+  else if (name === 'note') { kick(name); openAbout(); }
   else if (name === 'screen') { kick(name); openScreen(); }
   else if (name.startsWith('drawer')) {
     const i = +name.slice(6), d = drawers[i]; d.target = d.target > 0 ? 0 : DRAWER_OUT;
@@ -1642,6 +1681,20 @@ async function openMap() {
   });
 }
 
+// Biz kimiz? Yalnızca topluluğun kendi metinlerindeki bilgiler (kuruluş 2023, öğrencilerin kurduğu topluluk)
+const IG = 'https://www.instagram.com/bakircaycbs/', LI = 'https://www.linkedin.com/in/izmir-bak%C4%B1r%C3%A7ay-cbs-toplulu%C4%9Fu-49ba323bb/';
+function openAbout() {
+  openPop('Biz kimiz?', `<div class="about">
+    <img src="logo.png" width="84" height="84" alt="">
+    <div>
+      <p class="lead">İzmir Bakırçay Üniversitesi öğrencilerinin 2023'te kurduğu bir coğrafi bilgi sistemleri topluluğuyuz. Haritayı birlikte öğreniyor, birlikte üretiyoruz.</p>
+      <p>Toplantılarda bir araya geliyor, harita challenge'larına katılıyor, birlikte projeler yürütüyoruz.</p>
+      <p><strong>Bölümün fark etmez; haritaya merakın yeter.</strong> Sitemiz açılana kadar bizi sosyal medyadan takip edebilir, bize e-posta yazabilirsin.</p>
+    </div>
+  </div>
+  <div class="btns"><a class="btn primary" href="${IG}" target="_blank" rel="noopener">Instagram'da takip et</a><a class="btn primary" href="${LI}" target="_blank" rel="noopener">LinkedIn'de takip et</a><a class="btn" href="mailto:bakircaycbs@gmail.com">E-posta gönder</a></div>`);
+}
+
 function openScreen() {
   openPop('bakircaycbs.com hazırlanıyor', `<p>Topluluğumuzun sitesi yapım aşamasında.</p>
     <div class="bar" aria-hidden="true"><i></i></div>
@@ -1689,7 +1742,15 @@ const REACH = L1 + L2 + .03;
 let reachK = true, reachM = true;
 let blinkT = 2, blink = 0; const _lookP = new THREE.Vector3();   // klavye sol ele, mouse sağ ele yetişiyor mu (yetişmezse ekrandaki iş durur)
 function loop() {
-  const dt = Math.min(clock.getDelta(), 1 / 20), t = clock.elapsedTime;
+  const raw = clock.getDelta(), dt = Math.min(raw, 1 / 20), t = clock.elapsedTime;
+  // kare hızı uzun süre düşük kalırsa çözünürlüğü kademeli azalt (en az 1)
+  if (raw < .5 && quality.pr > 1) {
+    quality.n++; if (raw > 1 / 40) quality.slow++;
+    if (quality.n >= 90) {
+      if (quality.slow > 45) { quality.pr = Math.max(1, quality.pr - .25); renderer.setPixelRatio(quality.pr); resize(); }
+      quality.n = quality.slow = 0;
+    }
+  }
   updatePointer();
   physics(dt, t);
 
@@ -1890,3 +1951,15 @@ function loop() {
 drawScreen(0);
 loop();
 $('#loading').classList.add('done');
+// İlk kez gelen ziyaretçiye masanın kurcalanabildiğini söyler; "?" düğmesiyle yeniden açılır
+{
+  const hint = $('#hint'), help = $('#help'), KEY = 'bcbs-ipucu-goruldu';
+  const show = () => { hint.hidden = false; requestAnimationFrame(() => hint.classList.add('on')); help.setAttribute('aria-expanded', 'true'); };
+  const hide = () => { hint.classList.remove('on'); help.setAttribute('aria-expanded', 'false'); setTimeout(() => { if (!hint.classList.contains('on')) hint.hidden = true; }, 250); try { localStorage.setItem(KEY, '1'); } catch {} };
+  hint.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', hide));
+  hint.querySelector('[data-about]').addEventListener('click', () => { hide(); act('note'); });
+  help.addEventListener('click', () => hint.hidden ? show() : hide());
+  addEventListener('keydown', e => { if (e.key === 'Escape' && !hint.hidden && !pop.open) hide(); });
+  let seen = false; try { seen = localStorage.getItem(KEY) === '1'; } catch {}
+  if (!seen) setTimeout(show, 1400);
+}
