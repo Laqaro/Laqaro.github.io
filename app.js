@@ -85,6 +85,7 @@ countries.forEach((f, i) => {
 });
 countries.forEach((f, i) => { f.color = f.id === '010' ? '#F4F7F8' : POLITICAL[colorIdx[i]]; });
 const turkey = countries.find(f => f.id === '792');
+const [iller, komsular] = await Promise.all(['lib/tr-iller.json', 'lib/komsular.json'].map(u => fetch(u).then(r => r.json()).then(j => j.features)));   // 81 il (1:10m) ve masa haritasındaki komşular (1:50m), Natural Earth
 
 // ---------------------------------------------------------------- dokular (tuvalde çizilir)
 function canvasTex(w, h, draw) {
@@ -120,11 +121,27 @@ const mapTex = canvasTex(1024, 724, (ctx, w, h) => {
   const proj = d3.geoMercator().fitExtent([[m + 70, m + 110], [w - m - 70, h - m - 110]], turkey);
   const path = d3.geoPath(proj, ctx);
   ctx.strokeStyle = 'rgba(40,80,100,.18)'; ctx.lineWidth = 1; ctx.beginPath(); path(d3.geoGraticule().step([2, 2])()); ctx.stroke();
-  for (const f of countries) {
+  const tint = new Map(countries.map(f => [f.id, d3.interpolateRgb(f.color, '#EDE4CC')(.55)]));
+  for (const f of komsular) {
     ctx.beginPath(); path(f);
-    ctx.fillStyle = f === turkey ? '#F2C25B' : d3.interpolateRgb(f.color, '#EDE4CC')(.55); ctx.fill();
+    ctx.fillStyle = tint.get(f.id) || '#EDE4CC'; ctx.fill();
     ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 2; ctx.stroke();
   }
+  // Türkiye illerden oluşur: dış hat illerin gerçek sınırıdır (kalın beyaz çizginin dış yarısı kalır)
+  const tr = () => { ctx.beginPath(); for (const f of iller) path(f); };
+  tr(); ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.stroke();
+  tr(); ctx.fillStyle = '#F2C25B'; ctx.fill();
+  // il sınırları: ince düz çizgi, ayrı tuvalde; dış hatta değen kısım silinir, dış hat temiz kalır
+  const dc = document.createElement('canvas'); dc.width = w; dc.height = h;
+  const dx = dc.getContext('2d'), dpath = d3.geoPath(proj, dx);
+  dx.beginPath(); for (const f of iller) dpath(f);
+  dx.strokeStyle = 'rgba(140,95,30,.5)'; dx.lineWidth = 1; dx.lineJoin = 'round'; dx.stroke();
+  dx.globalCompositeOperation = 'destination-out';
+  for (const [ox, oy] of [[0, 0], [2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5], [1.8, 1.8], [-1.8, 1.8], [1.8, -1.8], [-1.8, -1.8]]) {
+    dx.setTransform(1, 0, 0, 1, ox, oy);
+    dx.beginPath(); dx.rect(-10, -10, w + 20, h + 20); for (const f of iller) dpath(f); dx.fill('evenodd');
+  }
+  ctx.drawImage(dc, 0, 0);
   const iz = proj(IZMIR);
   ctx.fillStyle = '#D9480F'; ctx.beginPath(); ctx.arc(iz[0], iz[1], 9, 0, 7); ctx.fill();
   ctx.fillStyle = '#1B2A2C'; ctx.font = '700 26px system-ui,sans-serif'; ctx.fillText('İzmir', iz[0] + 14, iz[1] + 9);
@@ -530,15 +547,18 @@ const shoeM = cloth('#CDD9E6', .7), soleM = cloth('#F6F8FA', .6), bandM = cloth(
 
 const girl = new THREE.Group(); girl.position.y = .525; gc.add(girl);
 // kalça ve bacaklar (oturur): şort, çıplak diz ve baldır, spor ayakkabı
+const knees = [];
 const pelvis = mesh(new THREE.SphereGeometry(.14, 32, 20), shortsM, girl, [0, .075, 0]); pelvis.scale.set(1, .55, .85);
 [-1, 1].forEach(s => {
   limb(girl, [s * .075, .075, -.02], [s * .081, .08, -.2], .07, .062, shortsM);                    // şort paçası
   mesh(new THREE.TorusGeometry(.061, .007, 8, 28), shortsM, girl, [s * .081, .08, -.2]);
   limb(girl, [s * .081, .08, -.2], [s * .085, .085, -.36], .052, .047, skin);                      // diz üstü
-  limb(girl, [s * .085, .085, -.36], [s * .088, -.38, -.39], .046, .036, skin);                    // baldır
-  const sh = mesh(new THREE.SphereGeometry(.06, 28, 18), shoeM, girl, [s * .088, -.415, -.43]); sh.scale.set(.82, .62, 1.45);
-  const so = mesh(new THREE.CylinderGeometry(.05, .05, .016, 24), soleM, girl, [s * .088, -.448, -.435]); so.scale.set(1, 1, 1.75);
-  mesh(new THREE.TorusGeometry(.036, .008, 8, 24), soleM, girl, [s * .088, -.385, -.4], [Math.PI / 2 - .15, 0, 0]);   // ayakkabı ağzı
+  // dizden aşağısı ayrı bir grupta: sandalye hızlanıp yavaşlayınca bacaklar dizden hafifçe sallanır
+  const kn = new THREE.Group(); kn.position.set(s * .085, .085, -.36); girl.add(kn); knees.push(kn);
+  limb(kn, [0, 0, 0], [s * .003, -.465, -.03], .046, .036, skin);                                       // baldır
+  const sh = mesh(new THREE.SphereGeometry(.06, 28, 18), shoeM, kn, [s * .003, -.5, -.07]); sh.scale.set(.82, .62, 1.45);
+  const so = mesh(new THREE.CylinderGeometry(.05, .05, .016, 24), soleM, kn, [s * .003, -.533, -.075]); so.scale.set(1, 1, 1.75);
+  mesh(new THREE.TorusGeometry(.036, .008, 8, 24), soleM, kn, [s * .003, -.47, -.04], [Math.PI / 2 - .15, 0, 0]);   // ayakkabı ağzı
 });
 // gövde: yeşil tişört, beyaz bisiklet yaka, belde gri kemer
 const torso = new THREE.Group(); torso.position.y = .1; torso.rotation.x = -.1; girl.add(torso);
@@ -582,10 +602,12 @@ mesh(new THREE.SphereGeometry(shellR, 48, 24, 0, Math.PI * 2, 0, Math.PI * .32),
 const back = mesh(new THREE.SphereGeometry(shellR, 48, 32, -Math.PI / 2 + 1.12, Math.PI * 2 - 2.24, 0, Math.PI * .62), hairM, headG, [0, .004, .008]); back.scale.set(1.02, 1.04, 1.02);
 // arkadan ve yandan omza inen saç perdesi (küt uçlar); önde yüz açık kalır (açıklık −z yönünde, yarı açı HG)
 const HG = 1.32;
-mesh(new THREE.CylinderGeometry(shellR * 1.0, shellR * 1.1, .12, 48, 1, true, Math.PI + HG, Math.PI * 2 - 2 * HG), hairM, headG, [0, -.058, .01]); hairM.side = THREE.DoubleSide;
-const tipG = new THREE.Group(); tipG.position.set(0, -.118, .01); tipG.rotation.y = Math.PI / 2 - HG; headG.add(tipG);
+// saç perdesi, küt uçları ve yandaki tutamlar başın tepesinden asılı bir grupta: baş dönünce ya da sandalye hızlanınca hafifçe sallanır
+const hairSw = new THREE.Group(); hairSw.position.set(0, .004, .01); headG.add(hairSw);
+mesh(new THREE.CylinderGeometry(shellR * 1.0, shellR * 1.1, .12, 48, 1, true, Math.PI + HG, Math.PI * 2 - 2 * HG), hairM, hairSw, [0, -.062, 0]); hairM.side = THREE.DoubleSide;
+const tipG = new THREE.Group(); tipG.position.set(0, -.122, 0); tipG.rotation.y = Math.PI / 2 - HG; hairSw.add(tipG);
 mesh(new THREE.TorusGeometry(shellR * 1.1, .006, 6, 48, Math.PI * 2 - 2 * HG), hairM, tipG, [0, 0, 0], [Math.PI / 2, 0, 0]);
-[-1, 1].forEach(s => { const lock = mesh(new THREE.SphereGeometry(.03, 20, 14), hairM, headG, [s * .094, -.07, -.03], [.05, 0, s * .08]); lock.scale.set(.42, 2, .72); });   // yüzün yanındaki tutamlar
+[-1, 1].forEach(s => { const lock = mesh(new THREE.SphereGeometry(.03, 20, 14), hairM, hairSw, [s * .094, -.074, -.04], [.05, 0, s * .08]); lock.scale.set(.42, 2, .72); });   // yüzün yanındaki tutamlar
 // kâkül: alnın üstünde düz kesim
 const fr = mesh(new THREE.SphereGeometry(shellR * 1.01, 40, 12, -Math.PI / 2 - .85, 1.7, Math.PI * .2, Math.PI * .17), hairM, headG, [0, .004, .004]); fr.scale.set(.98, 1.04, 1);
 // saç bandı: kulaktan kulağa tepeden geçer, kâkülün hemen arkasında
@@ -621,6 +643,50 @@ const arms = [-1, 1].map(side => {
   return { sh, el, wr, th, th2, side, fingers, q: new THREE.Quaternion(), e: 1.4, wg: 0 };
 });
 tag(gc, 'girl');
+// İkincil hareket (abartısız): saç, dizden aşağısı ve kucaktaki eller, hızlanınca geride kalıp hafifçe sallanan sönümlü yaylardır.
+// Her yay, ölçülen ivmenin tersine yer değiştirir (eylemsizlik), yerine dönerken birkaç kez salınıp durur.
+const sway = {
+  legs: [{ x: 0, vx: 0, z: 0, vz: 0, k: 50, c: 3.6, g: 1 }, { x: 0, vx: 0, z: 0, vz: 0, k: 63, c: 4.6, g: .85 }],   // her bacak ayrı: farklı ritimde sallanır
+  hair: { x: 0, vx: 0, z: 0, vz: 0 }, arm: { x: 0, vx: 0, z: 0, vz: 0 },
+  gp: null, gv: new THREE.Vector3(), ga: new THREE.Vector3(), hp: null, hv: new THREE.Vector3(), ha: new THREE.Vector3(),
+  armOff: new THREE.Vector3(),
+};
+const _sw = new THREE.Vector3(), _sq = new THREE.Quaternion(), _sa = new THREE.Vector3();
+function measureAcc(p, prev, v, a, dt) {   // konumdan hız ve yumuşatılmış ivme (ışınlanma sıçramaları kırpılır)
+  if (!prev) return p.clone();
+  _sa.subVectors(p, prev).divideScalar(dt);
+  if (_sa.lengthSq() > 64) _sa.setLength(8);
+  const acc = _sa.clone().sub(v).divideScalar(dt); if (acc.lengthSq() > 900) acc.setLength(30);
+  v.copy(_sa); a.lerp(acc, Math.min(1, dt * 18));
+  return prev.copy(p);
+}
+function springTick(s, ax, az, dt, k, c, lim) {
+  s.vx += (-k * s.x - c * s.vx - ax) * dt; s.vz += (-k * s.z - c * s.vz - az) * dt;
+  s.x = clamp(s.x + s.vx * dt, -lim, lim); s.z = clamp(s.z + s.vz * dt, -lim, lim);
+  if (Math.abs(s.x) === lim) s.vx *= .5; if (Math.abs(s.z) === lim) s.vz *= .5;
+}
+function swayTick(dt) {
+  if (!(dt > 0)) return; dt = Math.min(dt, 1 / 30);
+  // sandalyenin ivmesi (Ayşe'nin kendi yönünde): bacaklar ve kucaktaki eller
+  girl.getWorldPosition(_sw); sway.gp = measureAcc(_sw, sway.gp, sway.gv, sway.ga, dt);
+  girl.getWorldQuaternion(_sq).invert(); const gl = sway.ga.clone().applyQuaternion(_sq);
+  // sandalyenin dönüş ivmesi (yaw): sandalye döndürülünce bacaklar birbirine ters sallanır
+  const yaw = gc.rotation.y, yv = sway.py === undefined ? 0 : Math.atan2(Math.sin(yaw - sway.py), Math.cos(yaw - sway.py)) / dt;
+  sway.yawAcc = clamp(((yv - (sway.yv || 0)) / dt) * .1, -20, 20); sway.yv = yv; sway.py = yaw;
+  knees.forEach((kn, i) => {
+    const L = sway.legs[i], side = i ? 1 : -1;
+    // yana ivmede dışta kalan bacak biraz daha savrulur; dönerken (sandalyenin kendi ekseninde) bacaklar ters yönde ileri-geri gider
+    springTick(L, gl.x * L.g * (1 + .35 * side * Math.sign(gl.x)), gl.z * L.g + side * sway.yawAcc * .25, dt, L.k, L.c, .3);
+    kn.rotation.x = clamp(-L.z * .9, -.24, .24); kn.rotation.z = clamp(L.x * .7, -.16, .16);
+  });
+  springTick(sway.arm, sway.ga.x, sway.ga.z, dt, 50, 5, .3);
+  sway.armOff.set(sway.arm.x * .12, 0, sway.arm.z * .12);
+  // başın altındaki noktanın ivmesi (başın kendi yönünde): saç, baş dönünce de sallanır
+  headG.localToWorld(_sw.set(0, -.1, .02)); sway.hp = measureAcc(_sw, sway.hp, sway.hv, sway.ha, dt);
+  headG.getWorldQuaternion(_sq).invert(); const hl = sway.ha.clone().applyQuaternion(_sq);
+  springTick(sway.hair, hl.x, hl.z, dt, 42, 3.2, .28);
+  hairSw.rotation.x = clamp(-sway.hair.z, -.17, .17); hairSw.rotation.z = clamp(sway.hair.x, -.17, .17);
+}
 // Sandalye sürüklenir: masanın önünde serbest, masanın altına giremez (zmin); bırakınca kayarak durur
 goals.girl = { x: items.girl.wx, z: items.girl.wz, vx: 0, vz: 0, hx: 1.35, hz: 1.3, zmin: DESK_HZ + .1 };
 goals.map = { x: items.map.wx, z: items.map.wz, vx: 0, vz: 0, hx: DESK_HX + SHEET_OUT, hz: DESK_HZ + SHEET_OUT };
@@ -1156,7 +1222,7 @@ addEventListener('resize', resize); resize();
 // devrilme, yuvarlanma. Sandalye hareketli bir cisimdir; hızıyla orantılı iter. Harfler durulduktan bir süre sonra
 // (sandalye uzaktaysa) havalanıp yerine döner. Birim: 1 = yazı boyu. Yerini ve boyunu layoutTitle() ayarlar.
 const titleG = new THREE.Group(); scene.add(titleG);
-const TFONT = 200, TDEPTH = .42;
+const TFONT = 480, TDEPTH = .42;   // TFONT: harfin izlendiği tuvaldeki yazı boyu (büyük = daha düzgün kenar)
 const FONT3D = `800 ${TFONT}px system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`;
 const letterM = mat('#EEF3F1', .78);
 const gcv = document.createElement('canvas'), gctx = gcv.getContext('2d', { willReadFrequently: true });
@@ -1193,7 +1259,7 @@ function traceLoops(a, W, Hh) {
       cur = segs[s][0] === cur ? segs[s][1] : segs[s][0];
       s = at.get(cur).find(j => !used[j]);
     }
-    if (loop.length > 4) loops.push(simplify(loop, .3));
+    if (loop.length > 4) loops.push(simplify(loop, .7));
   }
   return loops;
 }
@@ -1209,6 +1275,29 @@ function simplify(loop, eps) {      // Ramer–Douglas–Peucker, kapalı çizgi
   };
   rdp(0, far); rdp(far, loop.length);
   return loop.filter((_, i) => keep[i]);
+}
+// yumuşak gölgelendirme: aynı noktadaki yüzlerin normalleri, aralarındaki açı küçükse ortalanır (eğriler ve pahlar pürüzsüz,
+// keskin köşeler keskin kalır). ExtrudeGeometry dizinsizdir: her üçgenin kendi köşeleri vardır
+function creaseNormals(geo, ang) {
+  const pos = geo.attributes.position, n = pos.count, cosA = Math.cos(ang), fn = new Float32Array(n), groups = new Map();
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let t = 0; t < n; t += 3) {
+    a.fromBufferAttribute(pos, t); b.fromBufferAttribute(pos, t + 1); c.fromBufferAttribute(pos, t + 2);
+    c.sub(b); a.sub(b); c.cross(a);                                      // üçgenin normali (alanıyla ağırlıklı); üçgenin 3 yuvasına yazılır
+    fn[t] = c.x; fn[t + 1] = c.y; fn[t + 2] = c.z;
+    for (let k = 0; k < 3; k++) {
+      const key = Math.round(pos.getX(t + k) * 1e4) + ',' + Math.round(pos.getY(t + k) * 1e4) + ',' + Math.round(pos.getZ(t + k) * 1e4);
+      let g = groups.get(key); if (!g) groups.set(key, g = []); g.push(t + k);
+    }
+  }
+  const nor = new Float32Array(n * 3), u = new THREE.Vector3(), w = new THREE.Vector3();
+  const tri = v => v - v % 3, fnorm = (v, out) => { const t = tri(v); return out.set(fn[t], fn[t + 1], fn[t + 2]); };
+  for (const g of groups.values()) for (const v of g) {
+    fnorm(v, u); const un = u.clone().normalize(), sum = new THREE.Vector3();
+    for (const o of g) { fnorm(o, w); if (w.clone().normalize().dot(un) >= cosA) sum.add(w); }
+    sum.normalize(); nor[v * 3] = sum.x; nor[v * 3 + 1] = sum.y; nor[v * 3 + 2] = sum.z;
+  }
+  geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
 }
 // harfi tuvale yazar, kenarını yarım piksel hassas çizgiye çevirir, sonra pahlı (bevel) blok olarak kalınlaştırır
 function glyph(ch) {
@@ -1229,12 +1318,13 @@ function glyph(ch) {
     if (host) host.s.holes.push(new THREE.Path(l));
   });
   const bev = .045;
-  const geo = new THREE.ExtrudeGeometry(shapes.map(o => o.s), { depth: TDEPTH - bev * 2, bevelEnabled: true, bevelThickness: bev, bevelSize: bev * .8, bevelOffset: -bev * .8, bevelSegments: 4, curveSegments: 4 });
+  const geo = new THREE.ExtrudeGeometry(shapes.map(o => o.s), { depth: TDEPTH - bev * 2, bevelEnabled: true, bevelThickness: bev, bevelSize: bev * .8, bevelOffset: -bev * .8, bevelSegments: 6, curveSegments: 4 });
+  creaseNormals(geo, .6);
   geo.computeBoundingBox();
   const bb = geo.boundingBox, cx = (bb.min.x + bb.max.x) / 2;
   geo.translate(-cx, 0, -TDEPTH / 2 + bev);
   // çarpışma: harfin kendi biçimi. Piksel maskesi küçük hücrelere bölünür, dolu hücreler satır satır birleştirilip kutu olur
-  const C = 12, nx = Math.ceil(W / C), ny = Math.ceil(Hh / C), full = [];
+  const C = Math.round(12 * TFONT / 200), nx = Math.ceil(W / C), ny = Math.ceil(Hh / C), full = [];
   for (let j = 0; j < ny; j++) { full.push([]); for (let i = 0; i < nx; i++) {
     let n = 0, t = 0;
     for (let y = j * C; y < Math.min(Hh, j * C + C); y++) for (let x = i * C; x < Math.min(W, i * C + C); x++) { t++; if (img[(y * W + x) * 4 + 3] > 127) n++; }
@@ -1280,7 +1370,11 @@ function buildChairShapes(sc) {
   b.addShape(new CANNON.Cylinder(.022 * u, .022 * u, .42 * u, 12), V(0, .27, 0));    // mil
   b.addShape(new CANNON.Box(V(.21, .025, .2)), V(0, .5, 0));                         // oturak: rbox(.42, .05, .4)
   b.addShape(new CANNON.Box(V(.21, .21, .025)), V(0, .8, .22), new CANNON.Quaternion().setFromEuler(-.08, 0, 0));   // sırtlık
-  b.cr = .26 * u; b.updateBoundingRadius(); b.aabbNeedsUpdate = true;
+  // Ayşe'nin öne uzanan bacakları: yavaş yaklaşınca harflerin içinden geçmesin (uyluk, baldır, ayakkabı; iki bacak birlikte)
+  b.addShape(new CANNON.Box(V(.14, .055, .17)), V(0, .6, -.2));      // uyluklar
+  b.addShape(new CANNON.Box(V(.135, .235, .045)), V(0, .37, -.375)); // baldırlar
+  b.addShape(new CANNON.Box(V(.14, .045, .09)), V(0, .095, -.43));   // ayakkabılar
+  b.cr = .55 * u; b.updateBoundingRadius(); b.aabbNeedsUpdate = true;
 }
 // root: cismin merkezi (fizikten gelir) · shear: ekranda dik görünme düzeltmesi · obj: harfin kendisi
 function addPiece(obj, x, z, hw, ht, top, line, mass = 1, build = null, damp = [.05, .08]) {
@@ -1335,7 +1429,9 @@ function layoutTitle() {
   const w = innerWidth, h = innerHeight, narrow = w < 720;
   // telefonda: satırlar birbirine yakın, harfler kameraya doğru biraz dik; yazı alttaki bilgi satırının üstünde biter
   const foot = document.querySelector('.bottom')?.getBoundingClientRect().top || h - 104;
-  const R = narrow ? { l: 22, r: w - 22, t: h * .6, b: Math.min(h - 104, foot - 18) } : { l: Math.max(64, w * .036), r: w * .47, t: h * .4, b: h - 50 };   // işaretli alan: sol alttan ekranın ortasına kadar
+  // bilgisayarda: eski alanın 1,25 katı genişlikte, tabanı biraz yukarıda (masadan geriye doğru); sol alttan başlar
+  const dl = Math.max(36, w * .025), dw = Math.min((w * .47 - Math.max(64, w * .036)) * 1.25, w * .66 - dl);
+  const R = narrow ? { l: 22, r: w - 22, t: h * .6, b: Math.min(h - 104, foot - 18) } : { l: dl, r: dl + dw, t: h * .22, b: h * .93 };
   lineGap = narrow ? TITLE_GAP_N : LINE_GAP;
   const tilt = narrow ? TITLE_TILT_N : 0, ct = Math.cos(tilt), st = Math.sin(tilt);
   for (const p of pieces) if (p.line === 1) p.hz = -lineGap;
@@ -1849,6 +1945,7 @@ function physics(dt, t) {
 
 // ---------------------------------------------------------------- tıklama davranışları
 let needleW = 0, needleV = 0, lastYaw = 0, waveT = -1, wave = 0, turbo = 0, bubbleTimer = 0;
+const GIRL_CD = 3600; let girlNext = 0;   // tasarımcıya tıklama arası (ms): el sallama + kolun inişi + kısa bir ara; arka arkaya tıklamak eli kaldırtmaz
 function say(name, text, ms = 2800) {
   const it = items[name]; const p = new THREE.Vector3();
   it.group.getWorldPosition(p); p.y += name === 'girl' ? 1.5 : .32; p.project(camera);
@@ -1869,7 +1966,7 @@ function act(name) {
     else if (cpState === 'desk' || cpState === 'drawer') cp.rotation.y += Math.PI / 2;
   }
   else if (name === 'keyboard') { kick(name, .6); turbo = 4; say('girl', 'Hızlı mod! Kodlar uçuşuyor.'); }
-  else if (name === 'girl') { if (sip.t >= 0) return; kick(name); waveT = 0; say('girl', 'Merhaba! Siteyi hazırlıyorum, takipte kal.', 3200); }
+  else if (name === 'girl') { if (sip.t >= 0 || waveT >= 0 || performance.now() < girlNext) return; girlNext = performance.now() + GIRL_CD; kick(name); waveT = 0; say('girl', 'Merhaba! Siteyi hazırlıyorum, takipte kal.', 3200); }
   else if (name === 'lamp') { lampOn = !lampOn; bulb.material.color.set(lampOn ? '#FFF4D6' : '#6B6558'); }
   else if (name === 'mug') {   // tasarımcı kupayı alır, bir yudum içer, yerine koyup işine döner
     if (sip.t >= 0 || waveT >= 0 || items.mug.mode !== 'phys' || items.mug.off) return;
@@ -2094,7 +2191,9 @@ function hitLL(h) {   // dokunulan noktanın boylam/enlemi (küre ya da harita)
 function readout(ll, pick) {
   if (!inspOut('c')) return;
   const c = ll ? countries.find(f => d3.geoContains(f, ll)) : null;
-  inspOut('c').textContent = c ? nameOf(c) : (ll ? (insp.name === 'map' ? 'Deniz' : 'Okyanus') : '—');
+  const il = ll ? iller.find(f => d3.geoContains(f, ll)) : null;   // Türkiye'de: ülke yerine il adı
+  inspOut('c').previousElementSibling.textContent = il ? 'İl' : 'Ülke';
+  inspOut('c').textContent = il ? il.properties.ad : c ? nameOf(c) : (ll ? (insp.name === 'map' ? 'Deniz' : 'Okyanus') : '—');
   inspOut('p').textContent = ll ? `${fmt(ll[1], 'K', 'G')}, ${fmt(ll[0], 'D', 'B')}` : '—';
   if (pick) inspOut('d').textContent = `${km(ll)} km`;
 }
@@ -2265,6 +2364,7 @@ function loop() {
   }
   // kupaya uzanırken öne ve sağa eğilir
   torso.rotation.x += ((-.1 - .5 * deskLean) - torso.rotation.x) * Math.min(1, dt * 8);   // eksi: öne eğilir
+  swayTick(dt);
   const skH = sk0();
   arms.forEach(arm => {
     const sipping = arm.side > 0 && sip.t >= 0;
@@ -2272,7 +2372,7 @@ function loop() {
     let sol = solveArm(arm, target);
     if (arm.side < 0) reachK = sol.reach <= REACH; else if (!sipping) reachM = sol.reach <= REACH;
     if (arm.side > 0 && !sipping && (sol.reach > REACH || (typing && turbo > 0))) { target = KEY_R; sol = solveArm(arm, KEY_R); }   // mouse uzakta: el klavyede bekler
-    if (!sipping && sol.reach > FAR) sol = solveArm(arm, girl.localToWorld(LAP.set(arm.side * .09, .17, -.22)));   // masa uzakta: eller kucakta
+    if (!sipping && sol.reach > FAR) sol = solveArm(arm, girl.localToWorld(LAP.set(arm.side * .09, .17, -.22)).add(sway.armOff));   // masa uzakta: eller kucakta (sandalye hızlanınca hafifçe sallanır)
     else if (!sipping && skH > .001) {   // "cidden mi?" bakışı: eller klavyeden ve mouse'tan kalkıp beline gider, dirsekler yana açılır
       // el masadan bele (ve geri) bir yay çizerek gider: masa kenarının üstünden geçer, tablanın içinden değil
       torso.localToWorld(_lhH.set(arm.side * .14, .15, .015));
