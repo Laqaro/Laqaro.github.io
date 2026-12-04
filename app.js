@@ -237,7 +237,8 @@ const canvas = $('#scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
 // telefon/tablet: dokunmatik ya da dar ekran → fizik, gölge ve çözünürlük daha hafif
 const LOW = matchMedia('(pointer: coarse)').matches || innerWidth < 720;
-const quality = { pr: Math.min(devicePixelRatio, LOW ? 1.5 : 2), slow: 0, n: 0 };
+// telefonlar da en fazla 2 katla başlar (büyük, yoğun ekranlarda harfler keskin); kare hızı düşerse döngü kademeli azaltır
+const quality = { pr: Math.min(devicePixelRatio, 2), slow: 0, n: 0 };
 renderer.setPixelRatio(quality.pr);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
