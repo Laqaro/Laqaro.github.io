@@ -68,13 +68,11 @@
     <span><a href="mailto:bakircaycbs@gmail.com">bakircaycbs@gmail.com</a> · Harita verisi: Natural Earth · Three.js, D3</span>
   </footer>
 
-  <dialog id="pop" aria-labelledby="pop-title">
-    <form method="dialog" class="pop-head">
-      <h2 id="pop-title"></h2>
-      <button class="x" value="close" aria-label="Kapat">✕</button>
-    </form>
-    <div id="pop-body"></div>
-  </dialog>
+  <!-- yakın bakış: tıklanan eşya (küre, harita, not, ekran) kameranın önüne gelir; bilgisi bu kartta -->
+  <section class="insp" id="insp" role="dialog" aria-modal="false" aria-labelledby="insp-title" hidden>
+    <button class="insp-x" id="insp-x" type="button" aria-label="Kapat">✕</button>
+    <div class="insp-card"><h2 id="insp-title"></h2><div id="insp-body"></div></div>
+  </section>
 
   <script src="lib/d3.min.js"></script>
   <script src="lib/topojson-client.min.js"></script>
