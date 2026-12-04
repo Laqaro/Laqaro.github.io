@@ -1367,7 +1367,13 @@ function layoutTitle() {
   titleG.position.set(P.x, 0, P.z); titleG.updateMatrixWorld(true);
   { const c = [line2W / 2, 0, -LINE_GAP / 2], a = L(...c), u = L(c[0], 1, c[2]), r = L(c[0] + 1, 0, c[2]);
     const k = -(u[0] - a[0]) / (r[0] - a[0]); const M = new THREE.Matrix4().set(1, k * .5, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
-    for (const p of pieces) { p.shear.matrix.copy(M); if (p.rects) letterShapes(p, k * .5); } }
+    // telefonda kamera yukarıdan bakar, harfler basık görünür: tabanlarından kameraya doğru biraz dikleşirler
+    const tilt = narrow ? -.32 : 0, _t = new THREE.Matrix4();
+    for (const p of pieces) {
+      p.shear.matrix.copy(M);
+      if (tilt) p.shear.matrix.multiply(_t.makeTranslation(0, -p.top / 2, 0)).multiply(_t.makeRotationX(tilt)).multiply(_t.makeTranslation(0, p.top / 2, 0));
+      if (p.rects) letterShapes(p, k * .5);
+    } }
   // fizik: gerçek yer çekimi bu ölçekte, harfler yerlerine; sandalye cismi sandalyenin boyunda
   phys.gravity.set(0, -9.81 / sc, 0);
   for (const p of pieces) placeHome(p);
