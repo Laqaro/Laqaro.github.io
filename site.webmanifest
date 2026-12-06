@@ -1,0 +1,13 @@
+{
+  "name": "Bakırçay CBS Topluluğu",
+  "short_name": "Bakırçay CBS",
+  "lang": "tr",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0B2326",
+  "theme_color": "#0B2326",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}

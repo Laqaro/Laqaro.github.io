@@ -677,7 +677,7 @@ function swayTick(dt) {
     const L = sway.legs[i], side = i ? 1 : -1;
     // yana ivmede dışta kalan bacak biraz daha savrulur; dönerken (sandalyenin kendi ekseninde) bacaklar ters yönde ileri-geri gider
     springTick(L, gl.x * L.g * (1 + .35 * side * Math.sign(gl.x)), gl.z * L.g + side * sway.yawAcc * .25, dt, L.k, L.c, .3);
-    kn.rotation.x = clamp(-L.z * .9, -.24, .24); kn.rotation.z = clamp(L.x * .7, -.16, .16);
+    kn.rotation.x = clamp(-L.z * .6, -.16, .16); kn.rotation.z = clamp(L.x * .45, -.1, .1);
   });
   springTick(sway.arm, sway.ga.x, sway.ga.z, dt, 50, 5, .3);
   sway.armOff.set(sway.arm.x * .12, 0, sway.arm.z * .12);
@@ -1430,8 +1430,11 @@ function layoutTitle() {
   // telefonda: satırlar birbirine yakın, harfler kameraya doğru biraz dik; yazı alttaki bilgi satırının üstünde biter
   const foot = document.querySelector('.bottom')?.getBoundingClientRect().top || h - 104;
   // bilgisayarda: eski alanın 1,25 katı genişlikte, tabanı biraz yukarıda (masadan geriye doğru); sol alttan başlar
-  const dl = Math.max(36, w * .025), dw = Math.min((w * .47 - Math.max(64, w * .036)) * 1.25, w * .66 - dl);
-  const R = narrow ? { l: 22, r: w - 22, t: h * .6, b: Math.min(h - 104, foot - 18) } : { l: dl, r: dl + dw, t: h * .22, b: h * .93 };
+  // geniş ve alçak ekranda (ör. 1920×900) yazı yalnızca genişliğe göre büyürse sahneye göre devleşir ve sandalyeye uzanır: yüksekliğe göre de sınırlı
+  const dl = Math.max(36, w * .025), dw = Math.min((w * .47 - Math.max(64, w * .036)) * 1.25, w * .66 - dl, h * .85);
+  // telefonda yazı masaya yaklaşsın diye yukarı alınır; bilgisayarda alttaki bilgi satırından biraz uzak durur
+  const up = narrow ? h * .075 : 0;
+  const R = narrow ? { l: 22, r: w - 22, t: h * .6 - up, b: Math.min(h - 104, foot - 18) - up } : { l: dl, r: dl + dw, t: h * .22, b: Math.min(h * .93, foot - 46) };
   lineGap = narrow ? TITLE_GAP_N : LINE_GAP;
   const tilt = narrow ? TITLE_TILT_N : 0, ct = Math.cos(tilt), st = Math.sin(tilt);
   for (const p of pieces) if (p.line === 1) p.hz = -lineGap;
@@ -1945,7 +1948,14 @@ function physics(dt, t) {
 
 // ---------------------------------------------------------------- tıklama davranışları
 let needleW = 0, needleV = 0, lastYaw = 0, waveT = -1, wave = 0, turbo = 0, bubbleTimer = 0;
-const GIRL_CD = 3600; let girlNext = 0;   // tasarımcıya tıklama arası (ms): el sallama + kolun inişi + kısa bir ara; arka arkaya tıklamak eli kaldırtmaz
+const GIRL_CD = 3600; let girlNext = 0;
+// Ayşe'ye her tıklanışta sıradaki mesaj (el sallarken söyler)
+const GIRL_MSG = [
+  'Merhaba, ben Ayşe! Sitemizi hazırlıyorum, çok heyecanlıyım. Sen de heyecanlı mısın? Takipte kal!',
+  'Her satırı özenle yazıyorum. Site açılınca ilk sen gör!',
+  'Az kaldı! Bu arada bizi Instagram’dan takip etmeyi unutma.',
+];
+let girlMsg = 0;   // tasarımcıya tıklama arası (ms): el sallama + kolun inişi + kısa bir ara; arka arkaya tıklamak eli kaldırtmaz
 function say(name, text, ms = 2800) {
   const it = items[name]; const p = new THREE.Vector3();
   it.group.getWorldPosition(p); p.y += name === 'girl' ? 1.5 : .32; p.project(camera);
@@ -1966,7 +1976,7 @@ function act(name) {
     else if (cpState === 'desk' || cpState === 'drawer') cp.rotation.y += Math.PI / 2;
   }
   else if (name === 'keyboard') { kick(name, .6); turbo = 4; say('girl', 'Hızlı mod! Kodlar uçuşuyor.'); }
-  else if (name === 'girl') { if (sip.t >= 0 || waveT >= 0 || performance.now() < girlNext) return; girlNext = performance.now() + GIRL_CD; kick(name); waveT = 0; say('girl', 'Merhaba! Siteyi hazırlıyorum, takipte kal.', 3200); }
+  else if (name === 'girl') { if (sip.t >= 0 || waveT >= 0 || performance.now() < girlNext) return; girlNext = performance.now() + GIRL_CD; kick(name); waveT = 0; say('girl', GIRL_MSG[girlMsg++ % GIRL_MSG.length], 4200); }
   else if (name === 'lamp') { lampOn = !lampOn; bulb.material.color.set(lampOn ? '#FFF4D6' : '#6B6558'); }
   else if (name === 'mug') {   // tasarımcı kupayı alır, bir yudum içer, yerine koyup işine döner
     if (sip.t >= 0 || waveT >= 0 || items.mug.mode !== 'phys' || items.mug.off) return;
@@ -2188,12 +2198,30 @@ function hitLL(h) {   // dokunulan noktanın boylam/enlemi (küre ya da harita)
   }
   return null;
 }
+function seaName([lo, la]) {   // tıklanan su: kara olmadığı bilinen noktayı kaba bölgelere göre adlandırır
+  if (lo > 46.5 && lo < 55.5 && la > 36.4 && la < 47.2) return 'Hazar Denizi';
+  if (lo > 34.7 && lo < 39.5 && la > 45.2 && la < 47.4) return 'Azak Denizi';
+  if (lo > 26.8 && lo < 30.1 && la > 40.2 && la <= 41.1) return 'Marmara Denizi';
+  if (lo > 27.3 && lo < 42 && la > 40.8 && la < 46.8) return 'Karadeniz';
+  if (lo > 47.5 && lo < 57 && la > 23.5 && la < 30.6) return 'Basra Körfezi';
+  if (lo > 32.2 && lo < 44 && la > 12.4 && la < 30) return 'Kızıldeniz';
+  if (lo > 22.4 && lo < 28.4 && la > 35.2 && la < 41) return 'Ege Denizi';
+  if (lo > 12.3 && lo < 20 && la > 40 && la < 45.9 && la > 45.4 - (lo - 12.3) * .86 - .6) return 'Adriyatik Denizi';
+  if (lo > -6 && lo < 36.5 && la > 30 && la < 46) return 'Akdeniz';
+  if (la > 66) return 'Arktik Okyanusu';
+  if (la < -60) return 'Güney Okyanusu';
+  if (lo > 20 && lo < 147 && la < 31 && !(lo > 100 && la > -9)) return 'Hint Okyanusu';
+  if (lo >= -70 && lo <= 20) return 'Atlas Okyanusu';
+  if (lo > -100 && lo < -70 && (la > 45 || (la > 8 && (la > 18 || lo > -77 - (la - 8) * 2.2)))) return 'Atlas Okyanusu';
+  return 'Büyük Okyanus';
+}
 function readout(ll, pick) {
   if (!inspOut('c')) return;
   const c = ll ? countries.find(f => d3.geoContains(f, ll)) : null;
   const il = ll ? iller.find(f => d3.geoContains(f, ll)) : null;   // Türkiye'de: ülke yerine il adı
-  inspOut('c').previousElementSibling.textContent = il ? 'İl' : 'Ülke';
-  inspOut('c').textContent = il ? il.properties.ad : c ? nameOf(c) : (ll ? (insp.name === 'map' ? 'Deniz' : 'Okyanus') : '—');
+  const sea = ll && !il && !c ? seaName(ll) : null;
+  inspOut('c').previousElementSibling.textContent = il ? 'İl' : sea ? (/Okyanus/.test(sea) ? 'Okyanus' : 'Deniz') : 'Ülke';
+  inspOut('c').textContent = il ? il.properties.ad : c ? nameOf(c) : sea || '—';
   inspOut('p').textContent = ll ? `${fmt(ll[1], 'K', 'G')}, ${fmt(ll[0], 'D', 'B')}` : '—';
   if (pick) inspOut('d').textContent = `${km(ll)} km`;
 }
