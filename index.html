@@ -2,99 +2,18 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="robots" content="noindex">
-<title>Yapım aşamasında · Bakırçay CBS Topluluğu</title>
-<meta name="description" content="İzmir Bakırçay Üniversitesi Coğrafi Bilgi Sistemleri Topluluğu'nun sitesi yapım aşamasında. Site açılana kadar bizi Instagram ve LinkedIn'de takip edebilirsiniz.">
-<meta name="theme-color" content="#0B2326">
-<link rel="canonical" href="https://bakircaycbs.com/">
-<link rel="icon" href="favicon.ico" sizes="any">
-<link rel="icon" href="logo.png" type="image/png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="manifest" href="site.webmanifest">
-<meta property="og:type" content="website">
-<meta property="og:locale" content="tr_TR">
-<meta property="og:site_name" content="Bakırçay CBS Topluluğu">
-<meta property="og:url" content="https://bakircaycbs.com/">
-<meta property="og:title" content="Bakırçay CBS Topluluğu · Yapım aşamasında">
-<meta property="og:description" content="İzmir Bakırçay Üniversitesi Coğrafi Bilgi Sistemleri Topluluğu'nun sitesi hazırlanıyor. Masayı kurcala, bizi Instagram ve LinkedIn'de takip et.">
-<meta property="og:image" content="https://bakircaycbs.com/og.jpg">
-<meta property="og:image:type" content="image/jpeg">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Masasında çalışan bir tasarımcı, dünya küresi, Türkiye haritası ve 3B 'Yapım aşamasında' yazısı">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Bakırçay CBS Topluluğu · Yapım aşamasında">
-<meta name="twitter:description" content="İzmir Bakırçay Üniversitesi Coğrafi Bilgi Sistemleri Topluluğu'nun sitesi hazırlanıyor.">
-<meta name="twitter:image" content="https://bakircaycbs.com/og.jpg">
-<script type="application/ld+json">
-{"@context":"https://schema.org","@type":"Organization","name":"İzmir Bakırçay Üniversitesi Coğrafi Bilgi Sistemleri Topluluğu","url":"https://bakircaycbs.com","email":"bakircaycbs@gmail.com","sameAs":["https://www.instagram.com/bakircaycbs/","https://www.linkedin.com/in/izmir-bak%C4%B1r%C3%A7ay-cbs-toplulu%C4%9Fu-49ba323bb/"]}
-</script>
-<link rel="stylesheet" href="style.css?v=2.0.2">
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laqaro</title>
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<style>
+  :root{color-scheme:light dark}
+  body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:#fff;color:#111;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  h1{margin:0;font-size:48px;font-weight:600;letter-spacing:-.02em}
+  @media (prefers-color-scheme:dark){body{background:#111;color:#f2f2f2}}
+</style>
 </head>
 <body>
-  <canvas id="scene" aria-hidden="true"></canvas>
-
-  <header class="hud top">
-    <div class="brand">
-      <img src="logo.png" width="52" height="52" alt="Bakırçay CBS Topluluğu logosu">
-      <div><span>İZMİR BAKIRÇAY ÜNİVERSİTESİ</span><strong>Coğrafi Bilgi Sistemleri Topluluğu</strong></div>
-    </div>
-    <nav class="social" aria-label="Sosyal medya">
-      <p>Site tamamlanana kadar bizi buradan takip edebilirsiniz</p>
-      <div>
-        <a class="soc ig" href="https://www.instagram.com/bakircaycbs/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><defs><radialGradient id="igg" cx="30%" cy="107%" r="150%"><stop offset="0" stop-color="#FFD776"/><stop offset=".1" stop-color="#F3A554"/><stop offset=".5" stop-color="#E1306C"/><stop offset="1" stop-color="#833AB4"/></radialGradient></defs><rect width="24" height="24" rx="6" fill="url(#igg)"/><rect x="5" y="5" width="14" height="14" rx="4.2" fill="none" stroke="#fff" stroke-width="1.9"/><circle cx="12" cy="12" r="3.3" fill="none" stroke="#fff" stroke-width="1.9"/><circle cx="16.4" cy="7.6" r="1.1" fill="#fff"/></svg>Instagram</a>
-        <a class="soc li" href="https://www.linkedin.com/in/izmir-bak%C4%B1r%C3%A7ay-cbs-toplulu%C4%9Fu-49ba323bb/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect width="24" height="24" rx="5" fill="#0A66C2"/><rect x="5.2" y="9.6" width="2.9" height="9" fill="#fff"/><circle cx="6.65" cy="6.4" r="1.75" fill="#fff"/><path d="M10.6 9.6h2.8v1.3c.5-.9 1.6-1.6 3.1-1.6 2.6 0 3.3 1.7 3.3 4.1v5.2h-2.9v-4.6c0-1.2-.3-2.1-1.5-2.1s-1.9.9-1.9 2.1v4.6h-2.9z" fill="#fff"/></svg>LinkedIn</a>
-      </div>
-    </nav>
-  </header>
-
-  <section class="hud intro" aria-labelledby="title">
-    <h1 id="title">Yapım aşamasında</h1>
-    <!-- Masadaki eşyalar klavyeyle ve ekran okuyucuyla da kullanılabilsin diye; görünmez, Tab ile odaklanınca belirir -->
-    <nav class="items" aria-label="Masadaki eşyalar">
-      <button type="button" data-item="note">Biz kimiz?</button>
-      <button type="button" data-item="globe">Dünya küresi</button>
-      <button type="button" data-item="map">Türkiye haritası</button>
-      <button type="button" data-item="drawer0">Üst çekmece</button>
-      <button type="button" data-item="drawer1">Orta çekmece</button>
-      <button type="button" data-item="drawer2">Alt çekmece</button>
-      <button type="button" data-item="compass">Pusula</button>
-      <button type="button" data-item="screen">Ekran</button>
-      <button type="button" data-item="keyboard">Klavye</button>
-      <button type="button" data-item="girl">Tasarımcı</button>
-      <button type="button" data-item="lamp">Lamba</button>
-      <button type="button" data-item="mug">Kupa</button>
-      <button type="button" data-item="books">Atlas</button>
-    </nav>
-  </section>
-
-  <div class="bubble" id="bubble" aria-live="polite"></div>
-
-  <!-- ilk ziyarette beliren ipucu: masadaki eşyaların kurcalanabildiğini anlatır -->
-  <section class="hint" id="hint" role="dialog" aria-labelledby="hint-title" hidden>
-    <button class="hint-x" type="button" data-close aria-label="Kapat">✕</button>
-    <h2 id="hint-title">Masayı kurcala!</h2>
-    <p>Sitemiz hazırlanırken masamız senin. Her şeye dokunabilirsin.</p>
-    <div class="hint-btns"><button type="button" class="hint-go" data-close>Keşfetmeye başla</button><button type="button" class="hint-about" data-about>Biz kimiz?</button></div>
-  </section>
-  <button class="help" id="help" type="button" aria-controls="hint" aria-expanded="false" aria-label="Nasıl kurcalanır?">?</button>
-  <div class="loading" id="loading">Yükleniyor…</div>
-
-  <footer class="hud bottom">
-    <span>İzmir Bakırçay Üniversitesi CBS Topluluğunun bağımsız bir girişimidir; bir kamu kurumunun resmî sitesi değildir.</span>
-    <span><a href="mailto:bakircaycbs@gmail.com">bakircaycbs@gmail.com</a> · Harita verisi: Natural Earth (ülke ve il sınırları) · Three.js, D3</span>
-  </footer>
-
-  <!-- yakın bakış: tıklanan eşya (küre, harita, not, ekran) kameranın önüne gelir; bilgisi bu kartta -->
-  <section class="insp" id="insp" role="dialog" aria-modal="false" aria-labelledby="insp-title" hidden>
-    <button class="insp-x" id="insp-x" type="button" aria-label="Kapat">✕</button>
-    <div class="insp-card"><h2 id="insp-title"></h2><div id="insp-body"></div></div>
-  </section>
-
-  <script src="lib/d3.min.js"></script>
-  <script src="lib/topojson-client.min.js"></script>
-  <script type="module" src="app.js?v=2.0.2"></script>
+<h1>Laqaro</h1>
 </body>
 </html>
